@@ -1,7 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
 import stream from "node:stream/promises"
-import zlib from "node:zlib"
 
 import * as tar from "tar"
 
@@ -39,17 +38,14 @@ export async function headers(runtime: "node" | "electron", version: string, fre
 			throw new Error("download failed")
 		}
 
-		await stream.pipeline(
-			response.body,
-			zlib.createGunzip(),
-			tar.extract({
-				cwd: outDir,
-				strip: 1,
-				// onentry: (entry) => {
-				// 	console.log("verb", "extracted", entry.path)
-				// },
-			}),
-		)
+		await tar.extract({
+			input: response.body.pipeThrough(new DecompressionStream("gzip")),
+			cwd: outDir,
+			strip: 1,
+			// onentry: (entry) => {
+			// 	console.log("verb", "extracted", entry.path)
+			// },
+		})
 	}
 	catch (error) {
 		throw error
