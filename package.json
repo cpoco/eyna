@@ -30,6 +30,7 @@
 		"typescript": "7.0.2"
 	},
 	"overrides": {
+		"dompurify": "3",
 		"glob": "14"
 	},
 	"scripts": {
