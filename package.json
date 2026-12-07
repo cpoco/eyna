@@ -20,7 +20,7 @@
 		"@eyna/common": "workspace:*",
 		"@eyna/native": "workspace:*",
 		"@eyna/vcpkg": "workspace:*",
-		"@vue/runtime-dom": "3.5.46",
+		"@vue/runtime-dom": "3.5.47",
 		"electron": "45.6.1",
 		"esbuild": "0.28.2",
 		"monaco-editor": "0.58.0",
