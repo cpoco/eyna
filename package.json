@@ -12,7 +12,7 @@
 	],
 	"devDependencies": {
 		"@codemirror/state": "6.7.6",
-		"@codemirror/view": "6.44.2",
+		"@codemirror/view": "6.44.3",
 		"@dprint/formatter": "0.6.0",
 		"@dprint/typescript": "0.104.1",
 		"@electron-internal/extract-zip": "1.0.11",
