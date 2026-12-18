@@ -1,6 +1,6 @@
 {
 	"name": "libgit2",
-	"version-string": "1.9.7",
+	"version-string": "1.9.8",
 	"dependencies": [
 		{
 			"name": "vcpkg-cmake",

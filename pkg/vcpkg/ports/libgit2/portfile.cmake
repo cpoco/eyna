@@ -1,11 +1,11 @@
 # SHA512
-# curl -L https://github.com/libgit2/libgit2/archive/v1.9.7.tar.gz | shasum -a 512
+# curl -L https://github.com/libgit2/libgit2/archive/v1.9.8.tar.gz | shasum -a 512
 
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO            libgit2/libgit2
-    REF             v1.9.7
-    SHA512          96924a4fd87669ad91d40669946cd249b646f3ce85380fc12b553b6c20338ff3c1df5faa6f168b2ca12ed20c8309116a05021f9710ee7ff61e5b8a249172b0ba
+    REF             v1.9.8
+    SHA512          126f117ba5d360654cb8128e8c56ef3c2157b1731d7ca5f5ff077dbb0543446741fb8879c8c3c65a71f6669d6ea8b845de3c9d8c446681d0adf054bf3502b9a6
 )
 
 vcpkg_cmake_configure(
