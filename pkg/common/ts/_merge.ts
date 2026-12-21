@@ -6,29 +6,52 @@ export function merge(target: unknown, source: unknown) {
 		return
 	}
 	if ((isDict(target) && isDict(source)) || (isArray(target) && isArray(source))) {
+		const seen = new Set<object>([target, source])
 		for (const [k, v] of Object.entries(source)) {
-			_merge(target, k, v)
+			_merge(target, k, v, seen)
 		}
 	}
 }
 
-function _merge(target: any, key: string, source: unknown) {
+function _merge(target: any, key: string, source: unknown, seen: Set<object>) {
+	if (key === "__proto__" || key === "constructor" || key === "prototype") {
+		return
+	}
+
 	if (isDict(source)) {
-		if (!isDict(target[key])) {
+		if (seen.has(source)) {
+			return
+		}
+		if (!Object.hasOwn(target, key) || !isDict(target[key])) {
 			target[key] = {}
 		}
-		for (const [k, v] of Object.entries(source)) {
-			_merge(target[key], k, v)
+		seen.add(source)
+		try {
+			for (const [k, v] of Object.entries(source)) {
+				_merge(target[key], k, v, seen)
+			}
+		}
+		finally {
+			seen.delete(source)
 		}
 		return
 	}
 
 	if (isArray(source)) {
-		if (!isArray(target[key])) {
+		if (seen.has(source)) {
+			return
+		}
+		if (!Object.hasOwn(target, key) || !isArray(target[key])) {
 			target[key] = []
 		}
-		for (const [k, v] of Object.entries(source)) {
-			_merge(target[key], k, v)
+		seen.add(source)
+		try {
+			for (const [k, v] of Object.entries(source)) {
+				_merge(target[key], k, v, seen)
+			}
+		}
+		finally {
+			seen.delete(source)
 		}
 		return
 	}

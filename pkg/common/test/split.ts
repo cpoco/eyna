@@ -1,162 +1,86 @@
-// node test/split.ts
+// node --test test/split.ts
 
-import assert from "node:assert"
+import assert from "node:assert/strict"
+import { describe, it } from "node:test"
 import * as Common from "../index.ts"
 
-{
-	const ret = Common.split([], "")
-	assert.deepStrictEqual(ret, [])
-}
-{
-	const ret = Common.split([""], "")
-	assert.deepStrictEqual(ret, [])
-}
-{
-	const ret = Common.split(["", ""], "")
-	assert.deepStrictEqual(ret, [])
-}
-{
-	const ret = Common.split(["abc"], "")
-	assert.deepStrictEqual(ret, ["a", "", "b", "", "c"])
-}
-{
-	const ret = Common.split(["abc", ""], "")
-	assert.deepStrictEqual(ret, ["a", "", "b", "", "c"])
-}
-{
-	const ret = Common.split(["", "abc"], "")
-	assert.deepStrictEqual(ret, ["a", "", "b", "", "c"])
-}
-{
-	const ret = Common.split(["abc", "def"], "")
-	assert.deepStrictEqual(ret, ["a", "", "b", "", "c", "d", "", "e", "", "f"])
-}
+describe("split", () => {
+	it("空文字で分割する", () => {
+		const cases: [string[], string[]][] = [
+			[[], []],
+			[[""], []],
+			[["", ""], []],
+			[["abc"], ["a", "", "b", "", "c"]],
+			[["abc", ""], ["a", "", "b", "", "c"]],
+			[["", "abc"], ["a", "", "b", "", "c"]],
+			[["abc", "def"], ["a", "", "b", "", "c", "d", "", "e", "", "f"]],
+		]
+		for (const [strings, expected] of cases) {
+			assert.deepEqual(Common.split(strings, ""), expected)
+		}
+	})
 
-{
-	const ret = Common.split([], ",")
-	assert.deepStrictEqual(ret, [])
-}
-{
-	const ret = Common.split([""], ",")
-	assert.deepStrictEqual(ret, [])
-}
-{
-	const ret = Common.split(["", ""], ",")
-	assert.deepStrictEqual(ret, [])
-}
-{
-	const ret = Common.split([",,,"], ",")
-	assert.deepStrictEqual(ret, [",", ",", ","])
-}
-{
-	const ret = Common.split(["abc"], ",")
-	assert.deepStrictEqual(ret, ["abc"])
-}
-{
-	const ret = Common.split(["", "abc"], ",")
-	assert.deepStrictEqual(ret, ["abc"])
-}
-{
-	const ret = Common.split(["abc", ""], ",")
-	assert.deepStrictEqual(ret, ["abc"])
-}
-{
-	const ret = Common.split(["aa,bb,cc"], ",")
-	assert.deepStrictEqual(ret, ["aa", ",", "bb", ",", "cc"])
-}
-{
-	const ret = Common.split([",aa,bb,cc,"], ",")
-	assert.deepStrictEqual(ret, [",", "aa", ",", "bb", ",", "cc", ","])
-}
-{
-	const ret = Common.split([",,aa,,bb,,cc,,"], ",")
-	assert.deepStrictEqual(ret, [",", ",", "aa", ",", ",", "bb", ",", ",", "cc", ",", ","])
-}
-{
-	const ret = Common.split(["aa,bb,cc", "dd,ee,ff"], ",")
-	assert.deepStrictEqual(ret, ["aa", ",", "bb", ",", "cc", "dd", ",", "ee", ",", "ff"])
-}
-{
-	const ret = Common.split([",aa,bb,cc,", ",dd,ee,ff,"], ",")
-	assert.deepStrictEqual(ret, [",", "aa", ",", "bb", ",", "cc", ",", ",", "dd", ",", "ee", ",", "ff", ","])
-}
-{
-	const ret = Common.split([",,aa,,bb,,", ",,cc,,dd,,"], ",")
-	assert.deepStrictEqual(ret, [",", ",", "aa", ",", ",", "bb", ",", ",", ",", ",", "cc", ",", ",", "dd", ",", ","])
-}
+	it("1 文字の区切り文字で分割する", () => {
+		const cases: [string[], string[]][] = [
+			[[], []],
+			[[""], []],
+			[["", ""], []],
+			[[",,,"], [",", ",", ","]],
+			[["abc"], ["abc"]],
+			[["", "abc"], ["abc"]],
+			[["abc", ""], ["abc"]],
+			[["aa,bb,cc"], ["aa", ",", "bb", ",", "cc"]],
+			[[",aa,bb,cc,"], [",", "aa", ",", "bb", ",", "cc", ","]],
+			[[",,aa,,bb,,cc,,"], [",", ",", "aa", ",", ",", "bb", ",", ",", "cc", ",", ","]],
+			[["aa,bb,cc", "dd,ee,ff"], ["aa", ",", "bb", ",", "cc", "dd", ",", "ee", ",", "ff"]],
+			[[",aa,bb,cc,", ",dd,ee,ff,"], [",", "aa", ",", "bb", ",", "cc", ",", ",", "dd", ",", "ee", ",", "ff", ","]],
+			[[",,aa,,bb,,", ",,cc,,dd,,"], [",", ",", "aa", ",", ",", "bb", ",", ",", ",", ",", "cc", ",", ",", "dd", ",", ","]],
+		]
+		for (const [strings, expected] of cases) {
+			assert.deepEqual(Common.split(strings, ","), expected)
+		}
+	})
 
-{
-	const ret = Common.split([",aa,bb,cc,", ",dd,ee,ff,"], ",,")
-	assert.deepStrictEqual(ret, [",aa,bb,cc,", ",dd,ee,ff,"])
-}
-{
-	const ret = Common.split([",,aa,,bb,,", ",,cc,,dd,,"], ",,")
-	assert.deepStrictEqual(ret, [",,", "aa", ",,", "bb", ",,", ",,", "cc", ",,", "dd", ",,"])
-}
-{
-	const ret = Common.split([",,,aa,,,bb,,,", ",,,cc,,,dd,,,"], ",,")
-	assert.deepStrictEqual(ret, [",,", ",aa", ",,", ",bb", ",,", ",", ",,", ",cc", ",,", ",dd", ",,", ","])
-}
+	it("複数文字の区切り文字で分割する", () => {
+		assert.deepEqual(Common.split([",aa,bb,cc,", ",dd,ee,ff,"], ",,"), [",aa,bb,cc,", ",dd,ee,ff,"])
+		assert.deepEqual(
+			Common.split([",,aa,,bb,,", ",,cc,,dd,,"], ",,"),
+			[",,", "aa", ",,", "bb", ",,", ",,", "cc", ",,", "dd", ",,"],
+		)
+		assert.deepEqual(
+			Common.split([",,,aa,,,bb,,,", ",,,cc,,,dd,,,"], ",,"),
+			[",,", ",aa", ",,", ",bb", ",,", ",", ",,", ",cc", ",,", ",dd", ",,", ","],
+		)
+		assert.deepEqual(Common.split(["a", "b"], "ab"), ["a", "b"])
+	})
 
-{
-	const ret = Common.split(["a", "b"], "ab")
-	assert.deepStrictEqual(ret, ["a", "b"])
-}
+	it("連続する同一文字を 2 文字区切りで分割する", () => {
+		const cases: [string[], string[]][] = [
+			[["a"], ["a"]],
+			[["aa"], ["aa"]],
+			[["aaa"], ["aa", "a"]],
+			[["aaaa"], ["aa", "aa"]],
+			[["aaaaa"], ["aa", "aa", "a"]],
+			[["aaaaaa"], ["aa", "aa", "aa"]],
+			[["aaaaaaa"], ["aa", "aa", "aa", "a"]],
+		]
+		for (const [strings, expected] of cases) {
+			assert.deepEqual(Common.split(strings, "aa"), expected)
+		}
+	})
 
-{
-	const ret = Common.split(["a"], "aa")
-	assert.deepStrictEqual(ret, ["a"])
-}
-{
-	const ret = Common.split(["aa"], "aa")
-	assert.deepStrictEqual(ret, ["aa"])
-}
-{
-	const ret = Common.split(["aaa"], "aa")
-	assert.deepStrictEqual(ret, ["aa", "a"])
-}
-{
-	const ret = Common.split(["aaaa"], "aa")
-	assert.deepStrictEqual(ret, ["aa", "aa"])
-}
-{
-	const ret = Common.split(["aaaaa"], "aa")
-	assert.deepStrictEqual(ret, ["aa", "aa", "a"])
-}
-{
-	const ret = Common.split(["aaaaaa"], "aa")
-	assert.deepStrictEqual(ret, ["aa", "aa", "aa"])
-}
-{
-	const ret = Common.split(["aaaaaaa"], "aa")
-	assert.deepStrictEqual(ret, ["aa", "aa", "aa", "a"])
-}
-
-{
-	const ret = Common.split(["a"], "aaa")
-	assert.deepStrictEqual(ret, ["a"])
-}
-{
-	const ret = Common.split(["aa"], "aaa")
-	assert.deepStrictEqual(ret, ["aa"])
-}
-{
-	const ret = Common.split(["aaa"], "aaa")
-	assert.deepStrictEqual(ret, ["aaa"])
-}
-{
-	const ret = Common.split(["aaaa"], "aaa")
-	assert.deepStrictEqual(ret, ["aaa", "a"])
-}
-{
-	const ret = Common.split(["aaaaa"], "aaa")
-	assert.deepStrictEqual(ret, ["aaa", "aa"])
-}
-{
-	const ret = Common.split(["aaaaaa"], "aaa")
-	assert.deepStrictEqual(ret, ["aaa", "aaa"])
-}
-{
-	const ret = Common.split(["aaaaaaa"], "aaa")
-	assert.deepStrictEqual(ret, ["aaa", "aaa", "a"])
-}
+	it("連続する同一文字を 3 文字区切りで分割する", () => {
+		const cases: [string[], string[]][] = [
+			[["a"], ["a"]],
+			[["aa"], ["aa"]],
+			[["aaa"], ["aaa"]],
+			[["aaaa"], ["aaa", "a"]],
+			[["aaaaa"], ["aaa", "aa"]],
+			[["aaaaaa"], ["aaa", "aaa"]],
+			[["aaaaaaa"], ["aaa", "aaa", "a"]],
+		]
+		for (const [strings, expected] of cases) {
+			assert.deepEqual(Common.split(strings, "aaa"), expected)
+		}
+	})
+})
