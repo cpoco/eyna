@@ -1,4 +1,4 @@
-export function split(strings: string[], splitter: string): string[] {
+export function split(strings: readonly string[], splitter: string): string[] {
 	let ret = []
 	for (const str of strings) {
 		let ary = str.split(splitter)
