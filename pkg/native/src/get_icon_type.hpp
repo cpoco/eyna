@@ -117,6 +117,7 @@ static void get_icon_type_async(uv_work_t* req)
 static void get_icon_type_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	get_icon_type_work* work = static_cast<get_icon_type_work*>(req->data);
 

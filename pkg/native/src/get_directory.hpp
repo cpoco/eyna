@@ -92,6 +92,7 @@ static void get_directory_async(uv_work_t* req)
 static void get_directory_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	get_directory_work* work = static_cast<get_directory_work*>(req->data);
 

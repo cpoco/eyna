@@ -60,6 +60,7 @@ static void move_to_trash_async(uv_work_t* req)
 static void move_to_trash_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	move_to_trash_work* work = static_cast<move_to_trash_work*>(req->data);
 

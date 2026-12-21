@@ -89,6 +89,7 @@ static void copy_async(uv_work_t* req)
 static void copy_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	copy_work* work = static_cast<copy_work*>(req->data);
 

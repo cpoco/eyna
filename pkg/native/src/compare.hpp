@@ -80,6 +80,7 @@ static void compare_async(uv_work_t* req)
 static void compare_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	compare_work* work = static_cast<compare_work*>(req->data);
 

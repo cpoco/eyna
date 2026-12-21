@@ -42,6 +42,7 @@ void get_archive_entry_close(uv_handle_t* handle)
 void get_archive_entry_callback(uv_async_t* handle)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(handle->data);
 

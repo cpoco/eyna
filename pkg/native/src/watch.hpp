@@ -70,6 +70,7 @@ public:
 	static void callback(uv_fs_event_t* _event, const char* _filename, int _events, int _status)
 	{
 		v8::HandleScope _(ISOLATE);
+		callback_scope _c;
 
 		_data* data = static_cast<_data*>(_event->data);
 

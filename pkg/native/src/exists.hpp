@@ -27,6 +27,7 @@ static void exists_async(uv_work_t* req)
 static void exists_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	exists_work* work = static_cast<exists_work*>(req->data);
 

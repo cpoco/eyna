@@ -83,6 +83,7 @@ static void set_time_async(uv_work_t* req)
 static void set_time_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	set_time_work* work = static_cast<set_time_work*>(req->data);
 

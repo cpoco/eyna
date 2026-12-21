@@ -124,6 +124,7 @@ static void get_git_async(uv_work_t* req)
 static void get_git_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	get_git_work* work = static_cast<get_git_work*>(req->data);
 

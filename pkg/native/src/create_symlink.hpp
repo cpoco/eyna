@@ -54,6 +54,7 @@ static void create_symlink_async(uv_work_t* req)
 static void create_symlink_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	create_symlink_work* work = static_cast<create_symlink_work*>(req->data);
 

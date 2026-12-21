@@ -43,6 +43,18 @@
 #define ISOLATE v8::Isolate::GetCurrent()
 #define CONTEXT v8::Isolate::GetCurrent()->GetCurrentContext()
 
+struct callback_scope
+{
+	v8::Local<v8::Object> resource;
+	node::CallbackScope scope;
+
+	callback_scope()
+		: resource(v8::Object::New(ISOLATE))
+		, scope(ISOLATE, resource, {0, 0})
+	{
+	}
+};
+
 #if OS_WIN64
 	static_assert( sizeof(wchar_t) ==  sizeof(uint16_t), "wchar_t and uint16_t must have same size");
 	static_assert(alignof(wchar_t) == alignof(uint16_t), "wchar_t and uint16_t must have same alignment");

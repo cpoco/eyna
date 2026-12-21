@@ -35,6 +35,7 @@ static void create_file_async(uv_work_t* req)
 static void create_file_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	create_file_work* work = static_cast<create_file_work*>(req->data);
 

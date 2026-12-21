@@ -57,6 +57,7 @@ static void get_volume_async(uv_work_t *req)
 static void get_volume_complete(uv_work_t* req, int status)
 {
 	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
 
 	get_volume_work* work = static_cast<get_volume_work*>(req->data);
 
