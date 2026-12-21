@@ -1,6 +1,8 @@
 import { isArray } from "./_is_array.ts"
 import { isDict } from "./_is_dict.ts"
 
+type MergeTarget = { [k: string]: unknown } | unknown[]
+
 export function merge(target: unknown, source: unknown) {
 	if (target === source) {
 		return
@@ -13,75 +15,69 @@ export function merge(target: unknown, source: unknown) {
 	}
 }
 
-function _merge(target: any, key: string, source: unknown, seen: Set<object>) {
+function _merge(target: MergeTarget, key: string, source: unknown, seen: Set<object>) {
 	if (key === "__proto__" || key === "constructor" || key === "prototype") {
 		return
 	}
 
 	if (isDict(source)) {
-		if (seen.has(source)) {
-			return
-		}
-		if (Object.hasOwn(target, key) && target[key] === source) {
-			return
-		}
-		if (!Object.hasOwn(target, key) || !isDict(target[key])) {
-			target[key] = {}
-		}
-		const nextTarget: object = target[key]
-		const addedTarget = !seen.has(nextTarget)
-		seen.add(source)
-		if (addedTarget) {
-			seen.add(nextTarget)
-		}
-		try {
-			for (const [k, v] of Object.entries(source)) {
-				_merge(nextTarget, k, v, seen)
-			}
-		}
-		finally {
-			seen.delete(source)
-			if (addedTarget) {
-				seen.delete(nextTarget)
-			}
-		}
+		_mergeContainer(target, key, source, isDict, () => ({}), seen)
 		return
 	}
 
 	if (isArray(source)) {
-		if (seen.has(source)) {
-			return
-		}
-		if (Object.hasOwn(target, key) && target[key] === source) {
-			return
-		}
-		if (!Object.hasOwn(target, key) || !isArray(target[key])) {
-			target[key] = []
-		}
-		const nextTarget: object = target[key]
-		const addedTarget = !seen.has(nextTarget)
-		seen.add(source)
-		if (addedTarget) {
-			seen.add(nextTarget)
-		}
-		try {
-			for (const [k, v] of Object.entries(source)) {
-				_merge(nextTarget, k, v, seen)
-			}
-		}
-		finally {
-			seen.delete(source)
-			if (addedTarget) {
-				seen.delete(nextTarget)
-			}
-		}
+		_mergeContainer(target, key, source, isArray, () => [], seen)
 		return
 	}
 
+	const record = target as Record<string, unknown>
 	if (source === null || typeof source !== "function" && typeof source !== "object" && typeof source !== "symbol") {
-		target[key] = source
+		record[key] = source
 		return
 	}
 
-	target[key] = undefined
+	record[key] = undefined
+}
+
+function _mergeContainer<T extends MergeTarget>(
+	target: MergeTarget,
+	key: string,
+	source: T,
+	isSameType: (v: unknown) => v is T,
+	createEmpty: () => T,
+	seen: Set<object>,
+) {
+	if (seen.has(source)) {
+		return
+	}
+	const record = target as Record<string, unknown>
+	const hasOwn = Object.hasOwn(target, key)
+	const current = hasOwn ? record[key] : undefined
+	if (hasOwn && current === source) {
+		return
+	}
+	let nextTarget: T
+	if (hasOwn && isSameType(current)) {
+		nextTarget = current
+	}
+	else {
+		nextTarget = createEmpty()
+		record[key] = nextTarget
+	}
+	const addedTarget = !seen.has(nextTarget)
+	seen.add(source)
+	if (addedTarget) {
+		seen.add(nextTarget)
+	}
+	try {
+		for (const [k, v] of Object.entries(source)) {
+			_merge(nextTarget, k, v, seen)
+		}
+	}
+	finally {
+		seen.delete(source)
+		if (addedTarget) {
+			seen.delete(nextTarget)
+		}
+	}
 }
