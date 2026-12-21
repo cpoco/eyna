@@ -20,5 +20,17 @@ export function proxyArray<T>(target: Array<T>): ProxyArray<T> {
 			}
 			return Reflect.set(target, prop, value, receiver)
 		},
+		has: (target, prop) => {
+			if (prop === "first" || prop === "last") {
+				return true
+			}
+			return Reflect.has(target, prop)
+		},
+		defineProperty: (target, prop, attributes) => {
+			if (prop === "first" || prop === "last") {
+				return false
+			}
+			return Reflect.defineProperty(target, prop, attributes)
+		},
 	}) as ProxyArray<T>
 }

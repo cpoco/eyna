@@ -129,4 +129,30 @@ describe("proxyArray", () => {
 		assert.equal(a.first, 10)
 		assert.equal(a.last, 20)
 	})
+
+	it("first / last への Object.defineProperty を拒否し target 配列を汚染しない", () => {
+		const raw = [10, 20]
+		const a = Common.proxyArray(raw)
+		assert.throws(() => {
+			Object.defineProperty(a, "first", { value: 99 })
+		}, TypeError)
+		assert.throws(() => {
+			Object.defineProperty(a, "last", { value: 99 })
+		}, TypeError)
+		assert.equal(Object.hasOwn(raw, "first"), false)
+		assert.equal(Object.hasOwn(raw, "last"), false)
+		assert.equal(a.first, 10)
+		assert.equal(a.last, 20)
+	})
+
+	it("in 演算子で first / last の存在を判定できる", () => {
+		const a = Common.proxyArray([10, 20])
+		assert.equal("first" in a, true)
+		assert.equal("last" in a, true)
+		assert.equal("nonexistent" in a, false)
+
+		const empty = Common.proxyArray<number>([])
+		assert.equal("first" in empty, true)
+		assert.equal("last" in empty, true)
+	})
 })
