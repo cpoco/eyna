@@ -1,10 +1,8 @@
 import fs from "node:fs/promises"
 import path from "node:path"
-import * as perf_hooks from "node:perf_hooks"
+import perf_hooks from "node:perf_hooks"
 
 import { build, configure, setVsCmdEnv } from "@eyna/native/scripts/_cmake.mts"
-
-import electron from "../node_modules/electron/package.json" with { type: "json" }
 
 const __top = path.join(import.meta.dirname, "..")
 const __build = path.join(__top, "build")
@@ -13,8 +11,9 @@ const outdir = path.join(__build, "bin")
 
 export async function Build() {
 	let _time = perf_hooks.performance.now()
+	const { default: electron } = await import("../node_modules/electron/package.json", { with: { type: "json" } })
 
-	Promise.resolve()
+	return Promise.resolve()
 		.then(() => {
 			return setVsCmdEnv()
 		})
@@ -30,9 +29,5 @@ export async function Build() {
 		.then(() => {
 			console.log(`native ${(perf_hooks.performance.now() - _time).toFixed(0)}ms`)
 			return Promise.resolve()
-		})
-		.catch((err) => {
-			console.error(err)
-			process.exit(1)
 		})
 }

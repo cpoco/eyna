@@ -4,9 +4,6 @@ import path from "node:path"
 import * as ep from "@electron/packager"
 import * as tar from "tar"
 
-import package_json from "../build/package.json" with { type: "json" }
-import electron from "../node_modules/electron/package.json" with { type: "json" }
-
 const __top = path.join(import.meta.dirname, "..")
 const __cache = path.join(__top, "cache")
 const __build = path.join(__top, "build")
@@ -23,6 +20,8 @@ function processPlatformIcon() {
 }
 
 export async function Package() {
+	const { default: build } = await import("../build/package.json", { with: { type: "json" } })
+	const { default: electron } = await import("../node_modules/electron/package.json", { with: { type: "json" } })
 	await ep.packager({
 		dir: __build,
 		out: __dist,
@@ -49,7 +48,7 @@ export async function Package() {
 				}
 			},
 			async (options) => {
-				const tgz = `${path.basename(options.buildPath)}-${package_json.version}.tar.gz`
+				const tgz = `${path.basename(options.buildPath)}-${build.version}.tar.gz`
 				await tar.create(
 					{
 						gzip: true,

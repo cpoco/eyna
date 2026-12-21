@@ -1,8 +1,7 @@
 import * as el from "./_electron.mts"
 
-import electron from "../node_modules/electron/package.json" with { type: "json" }
-
 try {
+	const { default: electron } = await import("../node_modules/electron/package.json", { with: { type: "json" } })
 	console.log(`\x1b[34msetup-electron download ${electron.version}\x1b[0m`)
 	await el.Download(electron.version)
 

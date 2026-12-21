@@ -4,13 +4,12 @@ import path from "node:path"
 
 import * as el from "./_electron.mts"
 
-import electron from "../node_modules/electron/package.json" with { type: "json" }
-
 const __top = path.join(import.meta.dirname, "..")
 
 async function start(): Promise<void> {
 	var proc: child_process.ChildProcess | null = null
 
+	const { default: electron } = await import("../node_modules/electron/package.json", { with: { type: "json" } })
 	const electronBin = el.ExecPath(electron.version)
 
 	if (!fs.existsSync(electronBin)) {

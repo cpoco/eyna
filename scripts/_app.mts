@@ -1,12 +1,14 @@
-import child_process from "node:child_process"
 import fs from "node:fs/promises"
-import module from "node:module"
 import path from "node:path"
-import * as perf_hooks from "node:perf_hooks"
+import perf_hooks from "node:perf_hooks"
 
 import esbuild from "esbuild"
-
-import package_json from "../package.json" with { type: "json" }
+import {
+	API,
+	DiagnosticCategory,
+	formatDiagnosticsWithColorAndContext,
+	sortAndDeduplicateDiagnostics,
+} from "typescript/async"
 
 const __top = path.join(import.meta.dirname, "..")
 const __build = path.join(__top, "build")
@@ -16,13 +18,14 @@ const conf = path.join(__top, "tsconfig.json")
 const base = __top
 
 export async function Node() {
+	const { default: eyna } = await import("../package.json", { with: { type: "json" } })
 	return fs.writeFile(
 		path.join(__build, "package.json"),
 		JSON.stringify({
-			name: package_json.name,
-			version: package_json.version,
-			type: package_json.type,
-			main: package_json.main,
+			name: eyna.name,
+			version: eyna.version,
+			type: eyna.type,
+			main: eyna.main,
 		}),
 	)
 }
@@ -33,41 +36,42 @@ export async function Conf() {
 
 export async function Check() {
 	let _time = perf_hooks.performance.now()
-	const require = module.createRequire(import.meta.url)
-	const tsc = path.join(path.dirname(require.resolve("typescript/package.json")), "bin", "tsc")
-
-	return new Promise<void>((resolve, reject) => {
-		child_process.spawn(
-			process.execPath,
-			[
-				tsc,
-				"--project",
-				conf,
-			],
-			{
-				stdio: ["ignore", "inherit", "inherit"],
-				cwd: base,
-			},
-		)
-			.on("close", (code, signal) => {
-				if (code === 0) {
-					resolve()
-				}
-				else if (signal) {
-					reject(new Error(`signal ${signal}`))
-				}
-				else {
-					reject(new Error(`exit code ${code}`))
-				}
-			})
-			.on("error", (err) => {
-				reject(err)
-			})
-	})
-		.then(() => {
-			console.log(`app.check ${(perf_hooks.performance.now() - _time).toFixed(0)}ms`)
-			return Promise.resolve()
+	const api = new API({ cwd: base })
+	try {
+		const snapshot = await api.createSnapshot({
+			openProjects: [conf],
 		})
+		try {
+			const project = snapshot.getConfiguredProject(conf)
+			if (!project) {
+				throw new Error(`project not found: ${conf}`)
+			}
+			const program = project.program
+			const diagnostics = sortAndDeduplicateDiagnostics(
+				(await Promise.all([
+					program.getConfigFileParsingDiagnostics(),
+					program.getProgramDiagnostics(),
+					program.getSyntacticDiagnostics(),
+					program.getBindDiagnostics(),
+					program.getSemanticDiagnostics(),
+					program.getGlobalDiagnostics(),
+				])).flat(),
+			)
+			if (0 < diagnostics.length) {
+				console.error(formatDiagnosticsWithColorAndContext(diagnostics, program))
+				if (diagnostics.some((d) => d.category === DiagnosticCategory.Error)) {
+					throw new Error("type check failed")
+				}
+			}
+		}
+		finally {
+			await snapshot.dispose()
+		}
+	}
+	finally {
+		await api.close()
+	}
+	console.log(`app.check ${(perf_hooks.performance.now() - _time).toFixed(0)}ms`)
 }
 
 export async function Build() {

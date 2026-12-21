@@ -1,9 +1,8 @@
 import { install, status } from "@eyna/vcpkg/scripts/_vcpkg.mts"
 import { headers } from "./_headers.mts"
 
-import electron from "../node_modules/electron/package.json" with { type: "json" }
-
 try {
+	const { default: electron } = await import("../node_modules/electron/package.json", { with: { type: "json" } })
 	console.log(`\x1b[34msetup-native headers node-${process.versions.node}\x1b[0m`)
 	await headers("node", process.versions.node)
 
