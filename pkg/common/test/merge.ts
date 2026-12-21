@@ -219,6 +219,34 @@ describe("merge", () => {
 			assert.deepEqual(target, { x: 1, y: 2 })
 			assert.equal(Object.hasOwn(target, "ref"), false)
 		}
+		{
+			const sub: Record<string, unknown> = { x: 1 }
+			const target: Record<string, unknown> = { a: sub }
+			Common.merge(target, { a: { y: 2, b: sub } })
+			assert.deepEqual(target, { a: { x: 1, y: 2 } })
+			assert.equal(Object.hasOwn(sub, "b"), false)
+		}
+		{
+			const sub: unknown[] = [1]
+			const target: unknown[] = [sub]
+			Common.merge(target, [[2, sub]])
+			assert.deepEqual(target, [[2]])
+		}
+		{
+			const sub: Record<string, unknown> = {}
+			sub["self"] = sub
+			const target: Record<string, unknown> = { a: sub }
+			Common.merge(target, { a: { self: { x: 1 }, back: sub } })
+			assert.equal(sub["x"], 1)
+			assert.equal(Object.hasOwn(sub, "back"), false)
+		}
+		{
+			const sub: Record<string, unknown> = { x: 1 }
+			const target: Record<string, unknown> = { a: sub }
+			Common.merge(target, { a: sub })
+			assert.equal(target["a"], sub)
+			assert.deepEqual(sub, { x: 1 })
+		}
 	})
 
 	it("循環ではない共有参照（DAG）は両方マージされる", () => {
