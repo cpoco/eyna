@@ -4,18 +4,27 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import * as Common from "../index.ts"
 
+class Custom {}
+class TaggedObject {
+	get [Symbol.toStringTag]() {
+		return "Object"
+	}
+}
+
 describe("isArray", () => {
 	it("配列に対して true を返す", () => {
 		assert.equal(Common.isArray([]), true)
 		assert.equal(Common.isArray([1, 2, 3]), true)
 		assert.equal(Common.isArray(Array(0)), true)
 		assert.equal(Common.isArray(new Array(0)), true)
+		assert.equal(Common.isArray(Object.assign([], { [Symbol.toStringTag]: "NotArray" })), true)
 	})
 
 	it("配列以外に対して false を返す", () => {
 		assert.equal(Common.isArray({}), false)
 		assert.equal(Common.isArray({ test: null }), false)
 		assert.equal(Common.isArray(Object.create(null)), false)
+		assert.equal(Common.isArray({ [Symbol.toStringTag]: "Array" }), false)
 
 		assert.equal(Common.isArray(undefined), false)
 		assert.equal(Common.isArray(null), false)
@@ -38,6 +47,7 @@ describe("isArray", () => {
 		assert.equal(Common.isArray(new Date()), false)
 		assert.equal(Common.isArray(new Error()), false)
 		assert.equal(Common.isArray(new Promise(() => {})), false)
+		assert.equal(Common.isArray(new Custom()), false)
 	})
 })
 
@@ -75,6 +85,9 @@ describe("isDict", () => {
 		assert.equal(Common.isDict(new Date()), false)
 		assert.equal(Common.isDict(new Error()), false)
 		assert.equal(Common.isDict(new Promise(() => {})), false)
+		assert.equal(Common.isDict(Object.create({ a: 1 })), false)
+		assert.equal(Common.isDict(new Custom()), false)
+		assert.equal(Common.isDict(new TaggedObject()), false)
 	})
 })
 
@@ -113,6 +126,7 @@ describe("isNumber", () => {
 		assert.equal(Common.isNumber(new Date()), false)
 		assert.equal(Common.isNumber(new Error()), false)
 		assert.equal(Common.isNumber(new Promise(() => {})), false)
+		assert.equal(Common.isNumber(new Custom()), false)
 	})
 })
 
@@ -150,5 +164,6 @@ describe("isString", () => {
 		assert.equal(Common.isString(new Date()), false)
 		assert.equal(Common.isString(new Error()), false)
 		assert.equal(Common.isString(new Promise(() => {})), false)
+		assert.equal(Common.isString(new Custom()), false)
 	})
 })

@@ -2,7 +2,6 @@
 	"extends": "../../tsconfig.base.json",
 
 	"include": [
-		"test/*.ts",
-		"ts/*.ts",
+		"**/*.ts",
 	],
 }

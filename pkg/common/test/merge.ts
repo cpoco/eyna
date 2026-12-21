@@ -67,6 +67,7 @@ describe("merge", () => {
 	})
 
 	it("特殊な型は undefined になる（オブジェクト）", () => {
+		class Custom {}
 		const target: Record<string, unknown> = {}
 		Common.merge(target, {
 			undefined: undefined,
@@ -84,6 +85,7 @@ describe("merge", () => {
 			date: new Date(),
 			error: new Error(),
 			promise: new Promise(() => {}),
+			custom: new Custom(),
 		})
 		assert.deepEqual(target, {
 			undefined: undefined,
@@ -101,10 +103,12 @@ describe("merge", () => {
 			date: undefined,
 			error: undefined,
 			promise: undefined,
+			custom: undefined,
 		})
 	})
 
 	it("特殊な型は undefined になる（配列）", () => {
+		class Custom {}
 		const target: unknown[] = []
 		Common.merge(target, [
 			undefined,
@@ -122,6 +126,7 @@ describe("merge", () => {
 			new Date(),
 			new Error(),
 			new Promise(() => {}),
+			new Custom(),
 		])
 		assert.deepEqual(target, [
 			undefined,
@@ -133,6 +138,7 @@ describe("merge", () => {
 			"string",
 			[],
 			{},
+			undefined,
 			undefined,
 			undefined,
 			undefined,
@@ -172,15 +178,14 @@ describe("merge", () => {
 		}
 	})
 
-	it("プロトタイプ継承プロパティを書き換えない", () => {
+	it("プロトタイプ継承オブジェクトはマージ対象外で継承プロパティを書き換えない", () => {
 		const proto = { inherited: { a: 1 } }
 		const target = Object.create(proto) as Record<string, unknown>
 		Common.merge(target, { inherited: { b: 2 } })
 		assert.equal(proto.inherited.a, 1)
 		assert.equal(Object.hasOwn(proto.inherited, "b"), false)
-		assert.equal(Object.hasOwn(target, "inherited"), true)
-		assert.notEqual(target["inherited"], proto.inherited)
-		assert.deepEqual(target["inherited"], { b: 2 })
+		assert.equal(Object.hasOwn(target, "inherited"), false)
+		assert.equal(target["inherited"], proto.inherited)
 	})
 
 	it("循環参照でスタックオーバーフローしない", () => {
