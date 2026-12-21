@@ -101,25 +101,25 @@ jobs:
           node pkg/native/scripts/cmake_node.mts
       - run: |
           node --import tsx pkg/fixture/index.mts
-          node --import tsx pkg/native/test/test_compare.mts
-          node --import tsx pkg/native/test/test_get.mts
-          node --import tsx pkg/native/test/test_get_depth.mts
-          node --import tsx pkg/native/test/test_get_regexp.mts
-          node --import tsx pkg/native/test/test_git.mts
-          node --import tsx pkg/native/test/test_icon.mts
-          node --import tsx pkg/native/test/test_link.mts
-          node --import tsx pkg/native/test/test_operation.mts
-          node --import tsx pkg/native/test/test_time.mts
-          node --import tsx pkg/native/test/test_os.mts
-          node --import tsx pkg/native/test/test_arc.mts
-          node --import tsx pkg/native/test/test_arc_tar.mts
-          node --import tsx pkg/native/test/test_arc_tgz.mts
-          node --import tsx pkg/native/test/test_arc_tzst.mts
-          node --import tsx pkg/native/test/test_arc_zip.mts
-          node --import tsx pkg/native/test/test_arc_rar.mts
-          node --import tsx pkg/native/test/test_arc_rar_pw1.mts
-          node --import tsx pkg/native/test/test_arc_rar_pw2.mts
-          node --import tsx pkg/native/test/test_watch.mts
+          node --import tsx --test pkg/native/test/test_compare.mts
+          node --import tsx --test pkg/native/test/test_get.mts
+          node --import tsx --test pkg/native/test/test_get_depth.mts
+          node --import tsx --test pkg/native/test/test_get_regexp.mts
+          node --import tsx --test pkg/native/test/test_git.mts
+          node --import tsx --test pkg/native/test/test_icon.mts
+          node --import tsx --test pkg/native/test/test_link.mts
+          node --import tsx --test pkg/native/test/test_operation.mts
+          node --import tsx --test pkg/native/test/test_time.mts
+          node --import tsx --test pkg/native/test/test_os.mts
+          node --import tsx --test pkg/native/test/test_arc.mts
+          node --import tsx --test pkg/native/test/test_arc_tar.mts
+          node --import tsx --test pkg/native/test/test_arc_tgz.mts
+          node --import tsx --test pkg/native/test/test_arc_tzst.mts
+          node --import tsx --test pkg/native/test/test_arc_zip.mts
+          node --import tsx --test pkg/native/test/test_arc_rar.mts
+          node --import tsx --test pkg/native/test/test_arc_rar_pw1.mts
+          node --import tsx --test pkg/native/test/test_arc_rar_pw2.mts
+          node --import tsx --test pkg/native/test/test_watch.mts
       - run: |
           npm run c
       - run: |

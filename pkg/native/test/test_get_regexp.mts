@@ -1,95 +1,90 @@
-import * as native from "@eyna/native/lib/browser.ts"
+// node --import tsx --test pkg/native/test/test_get_regexp.mts
 
-import assert from "node:assert"
+import assert from "node:assert/strict"
 import path from "node:path/posix"
+import { before, describe, it } from "node:test"
+
+import * as native from "@eyna/native/lib/browser.ts"
 
 import { TEST } from "./_util.mts"
 
-const main = async () => {
+describe("getDirectory (regexp)", () => {
 	const DIR = path.join(TEST, "regexp")
 
-	if (await native.exists(DIR)) {
-		await native.moveToTrash(DIR)
-	}
-	await native.createDirectory(DIR)
+	before(async () => {
+		if (await native.exists(DIR)) {
+			await native.moveToTrash(DIR)
+		}
+		await native.createDirectory(DIR)
 
-	await native.createFile(path.join(DIR, "alpha.txt"))
-	await native.createFile(path.join(DIR, "beta.txt"))
-	await native.createFile(path.join(DIR, "gamma.md"))
-	await native.createDirectory(path.join(DIR, "sub"))
-	await native.createFile(path.join(DIR, "sub", "delta.txt"))
-	await native.createFile(path.join(DIR, "sub", "epsilon.md"))
-
-	{
-		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, null)
-		assert.strictEqual(d.list.length, 6)
-		assert.strictEqual(d.d, 1)
-		assert.strictEqual(d.f, 5)
-		assert.strictEqual(d.e, 0)
-	}
-
-	{
-		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, /\.txt$/)
-		assert.strictEqual(d.list.length, 3)
-		assert.strictEqual(d.list[0].rltv, path.join(DIR, "alpha.txt"))
-		assert.strictEqual(d.list[1].rltv, path.join(DIR, "beta.txt"))
-		assert.strictEqual(d.list[2].rltv, path.join(DIR, "sub", "delta.txt"))
-		assert.strictEqual(d.s, 0n)
-		assert.strictEqual(d.d, 0)
-		assert.strictEqual(d.f, 3)
-		assert.strictEqual(d.e, 0)
-	}
-
-	{
-		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, /^sub$/)
-		assert.strictEqual(d.list.length, 1)
-		assert.strictEqual(d.list[0].rltv, path.join(DIR, "sub"))
-		assert.strictEqual(d.s, 0n)
-		assert.strictEqual(d.d, 1)
-		assert.strictEqual(d.f, 0)
-		assert.strictEqual(d.e, 0)
-	}
-
-	{
-		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, /does-not-exist/)
-		assert.strictEqual(d.list.length, 0)
-		assert.strictEqual(d.s, 0n)
-		assert.strictEqual(d.d, 0)
-		assert.strictEqual(d.f, 0)
-		assert.strictEqual(d.e, 0)
-	}
-
-	{
-		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 0, /\.txt$/)
-		assert.strictEqual(d.list.length, 2)
-		assert.strictEqual(d.list[0].rltv, path.join(DIR, "alpha.txt"))
-		assert.strictEqual(d.list[1].rltv, path.join(DIR, "beta.txt"))
-		assert.strictEqual(d.s, 0n)
-		assert.strictEqual(d.d, 0)
-		assert.strictEqual(d.f, 2)
-		assert.strictEqual(d.e, 0)
-	}
-
-	{
-		const d = await native.getDirectory(DIR, "", native.Sort.ShallowFirst, 1, /\.txt$|^sub$/)
-		assert.strictEqual(d.list.length, 4)
-		assert.strictEqual(d.list[0].rltv, path.join(DIR, "alpha.txt"))
-		assert.strictEqual(d.list[1].rltv, path.join(DIR, "beta.txt"))
-		assert.strictEqual(d.list[2].rltv, path.join(DIR, "sub", "delta.txt"))
-		assert.strictEqual(d.list[3].rltv, path.join(DIR, "sub"))
-		assert.strictEqual(d.s, 0n)
-		assert.strictEqual(d.d, 1)
-		assert.strictEqual(d.f, 3)
-		assert.strictEqual(d.e, 0)
-	}
-}
-
-try {
-	main().then(() => {
-		console.log("")
-		console.log("done (test_regexp)")
+		await native.createFile(path.join(DIR, "alpha.txt"))
+		await native.createFile(path.join(DIR, "beta.txt"))
+		await native.createFile(path.join(DIR, "gamma.md"))
+		await native.createDirectory(path.join(DIR, "sub"))
+		await native.createFile(path.join(DIR, "sub", "delta.txt"))
+		await native.createFile(path.join(DIR, "sub", "epsilon.md"))
 	})
-}
-catch (err) {
-	console.error(err)
-}
+
+	it("regexp=null で全件取得できる", async () => {
+		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, null)
+		assert.equal(d.list.length, 6)
+		assert.equal(d.d, 1)
+		assert.equal(d.f, 5)
+		assert.equal(d.e, 0)
+	})
+
+	it("ファイル拡張子の正規表現で絞り込める", async () => {
+		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, /\.txt$/)
+		assert.equal(d.list.length, 3)
+		assert.equal(d.list[0].rltv, path.join(DIR, "alpha.txt"))
+		assert.equal(d.list[1].rltv, path.join(DIR, "beta.txt"))
+		assert.equal(d.list[2].rltv, path.join(DIR, "sub", "delta.txt"))
+		assert.equal(d.s, 0n)
+		assert.equal(d.d, 0)
+		assert.equal(d.f, 3)
+		assert.equal(d.e, 0)
+	})
+
+	it("ディレクトリ名に一致する正規表現で絞り込める", async () => {
+		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, /^sub$/)
+		assert.equal(d.list.length, 1)
+		assert.equal(d.list[0].rltv, path.join(DIR, "sub"))
+		assert.equal(d.s, 0n)
+		assert.equal(d.d, 1)
+		assert.equal(d.f, 0)
+		assert.equal(d.e, 0)
+	})
+
+	it("一致しない正規表現では空の結果になる", async () => {
+		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, /does-not-exist/)
+		assert.equal(d.list.length, 0)
+		assert.equal(d.s, 0n)
+		assert.equal(d.d, 0)
+		assert.equal(d.f, 0)
+		assert.equal(d.e, 0)
+	})
+
+	it("depth=0 と正規表現を組み合わせて直下のみ絞り込める", async () => {
+		const d = await native.getDirectory(DIR, "", native.Sort.DepthFirst, 0, /\.txt$/)
+		assert.equal(d.list.length, 2)
+		assert.equal(d.list[0].rltv, path.join(DIR, "alpha.txt"))
+		assert.equal(d.list[1].rltv, path.join(DIR, "beta.txt"))
+		assert.equal(d.s, 0n)
+		assert.equal(d.d, 0)
+		assert.equal(d.f, 2)
+		assert.equal(d.e, 0)
+	})
+
+	it("ShallowFirst と正規表現を組み合わせて取得できる", async () => {
+		const d = await native.getDirectory(DIR, "", native.Sort.ShallowFirst, 1, /\.txt$|^sub$/)
+		assert.equal(d.list.length, 4)
+		assert.equal(d.list[0].rltv, path.join(DIR, "alpha.txt"))
+		assert.equal(d.list[1].rltv, path.join(DIR, "beta.txt"))
+		assert.equal(d.list[2].rltv, path.join(DIR, "sub", "delta.txt"))
+		assert.equal(d.list[3].rltv, path.join(DIR, "sub"))
+		assert.equal(d.s, 0n)
+		assert.equal(d.d, 1)
+		assert.equal(d.f, 3)
+		assert.equal(d.e, 0)
+	})
+})

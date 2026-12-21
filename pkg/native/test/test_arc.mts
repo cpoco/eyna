@@ -1,91 +1,85 @@
-import * as native from "@eyna/native/lib/browser.ts"
+// node --import tsx --test pkg/native/test/test_arc.mts
 
-import assert from "node:assert"
+import assert from "node:assert/strict"
 import path from "node:path/posix"
+import { before, describe, it } from "node:test"
+
+import * as native from "@eyna/native/lib/browser.ts"
 
 import { TEST } from "./_util.mts"
 
-const main = async () => {
+describe("setExte", () => {
 	const DIR = path.join(TEST, "archive")
 
-	if (await native.exists(DIR)) {
-		await native.moveToTrash(DIR)
-	}
-	await native.createDirectory(path.join(DIR))
-
-	await native.createFile(path.join(DIR, "arc.tar.gz"))
-	await native.createFile(path.join(DIR, "arc.tar.xz"))
-
-	native.setExte([
-		".tar.gz",
-		".tar.xz",
-	])
-
-	{
-		const tgz = await native.getAttribute(path.join(DIR, "arc.tar.gz"))
-		assert.strictEqual(tgz.length, 1)
-		assert.strictEqual(tgz[0].file_type, 3)
-		assert.strictEqual(tgz[0].full, path.join(DIR, "arc.tar.gz"))
-		assert.strictEqual(tgz[0].base, "")
-		assert.strictEqual(tgz[0].rltv, path.join(DIR, "arc.tar.gz"))
-		assert.strictEqual(tgz[0].name, "arc.tar.gz")
-		assert.strictEqual(tgz[0].stem, "arc")
-		assert.strictEqual(tgz[0].exte, ".tar.gz")
-		assert.strictEqual(tgz[0].link_type, 0)
-		assert.strictEqual(tgz[0].link, null)
-		assert.strictEqual(tgz[0].size, 0n)
-
-		const txz = await native.getAttribute(path.join(DIR, "arc.tar.xz"))
-		assert.strictEqual(txz.length, 1)
-		assert.strictEqual(txz[0].file_type, 3)
-		assert.strictEqual(txz[0].full, path.join(DIR, "arc.tar.xz"))
-		assert.strictEqual(txz[0].base, "")
-		assert.strictEqual(txz[0].rltv, path.join(DIR, "arc.tar.xz"))
-		assert.strictEqual(txz[0].name, "arc.tar.xz")
-		assert.strictEqual(txz[0].stem, "arc")
-		assert.strictEqual(txz[0].exte, ".tar.xz")
-		assert.strictEqual(txz[0].link_type, 0)
-		assert.strictEqual(txz[0].link, null)
-		assert.strictEqual(txz[0].size, 0n)
-	}
-
-	native.setExte([])
-
-	{
-		const tgz = await native.getAttribute(path.join(DIR, "arc.tar.gz"))
-		assert.strictEqual(tgz.length, 1)
-		assert.strictEqual(tgz[0].file_type, 3)
-		assert.strictEqual(tgz[0].full, path.join(DIR, "arc.tar.gz"))
-		assert.strictEqual(tgz[0].base, "")
-		assert.strictEqual(tgz[0].rltv, path.join(DIR, "arc.tar.gz"))
-		assert.strictEqual(tgz[0].name, "arc.tar.gz")
-		assert.strictEqual(tgz[0].stem, "arc.tar")
-		assert.strictEqual(tgz[0].exte, ".gz")
-		assert.strictEqual(tgz[0].link_type, 0)
-		assert.strictEqual(tgz[0].link, null)
-		assert.strictEqual(tgz[0].size, 0n)
-
-		const txz = await native.getAttribute(path.join(DIR, "arc.tar.xz"))
-		assert.strictEqual(txz.length, 1)
-		assert.strictEqual(txz[0].file_type, 3)
-		assert.strictEqual(txz[0].full, path.join(DIR, "arc.tar.xz"))
-		assert.strictEqual(txz[0].base, "")
-		assert.strictEqual(txz[0].rltv, path.join(DIR, "arc.tar.xz"))
-		assert.strictEqual(txz[0].name, "arc.tar.xz")
-		assert.strictEqual(txz[0].stem, "arc.tar")
-		assert.strictEqual(txz[0].exte, ".xz")
-		assert.strictEqual(txz[0].link_type, 0)
-		assert.strictEqual(txz[0].link, null)
-		assert.strictEqual(txz[0].size, 0n)
-	}
-}
-
-try {
-	main().then(() => {
-		console.log("")
-		console.log("done (test_arc)")
+	before(async () => {
+		if (await native.exists(DIR)) {
+			await native.moveToTrash(DIR)
+		}
+		await native.createDirectory(path.join(DIR))
+		await native.createFile(path.join(DIR, "arc.tar.gz"))
+		await native.createFile(path.join(DIR, "arc.tar.xz"))
 	})
-}
-catch (err) {
-	console.error(err)
-}
+
+	it("複合拡張子を設定すると stem と exte が複合拡張子で分割される", async () => {
+		native.setExte([
+			".tar.gz",
+			".tar.xz",
+		])
+
+		const tgz = await native.getAttribute(path.join(DIR, "arc.tar.gz"))
+		assert.equal(tgz.length, 1)
+		assert.equal(tgz[0].file_type, 3)
+		assert.equal(tgz[0].full, path.join(DIR, "arc.tar.gz"))
+		assert.equal(tgz[0].base, "")
+		assert.equal(tgz[0].rltv, path.join(DIR, "arc.tar.gz"))
+		assert.equal(tgz[0].name, "arc.tar.gz")
+		assert.equal(tgz[0].stem, "arc")
+		assert.equal(tgz[0].exte, ".tar.gz")
+		assert.equal(tgz[0].link_type, 0)
+		assert.equal(tgz[0].link, null)
+		assert.equal(tgz[0].size, 0n)
+
+		const txz = await native.getAttribute(path.join(DIR, "arc.tar.xz"))
+		assert.equal(txz.length, 1)
+		assert.equal(txz[0].file_type, 3)
+		assert.equal(txz[0].full, path.join(DIR, "arc.tar.xz"))
+		assert.equal(txz[0].base, "")
+		assert.equal(txz[0].rltv, path.join(DIR, "arc.tar.xz"))
+		assert.equal(txz[0].name, "arc.tar.xz")
+		assert.equal(txz[0].stem, "arc")
+		assert.equal(txz[0].exte, ".tar.xz")
+		assert.equal(txz[0].link_type, 0)
+		assert.equal(txz[0].link, null)
+		assert.equal(txz[0].size, 0n)
+	})
+
+	it("複合拡張子を空にすると末尾の単一拡張子で分割される", async () => {
+		native.setExte([])
+
+		const tgz = await native.getAttribute(path.join(DIR, "arc.tar.gz"))
+		assert.equal(tgz.length, 1)
+		assert.equal(tgz[0].file_type, 3)
+		assert.equal(tgz[0].full, path.join(DIR, "arc.tar.gz"))
+		assert.equal(tgz[0].base, "")
+		assert.equal(tgz[0].rltv, path.join(DIR, "arc.tar.gz"))
+		assert.equal(tgz[0].name, "arc.tar.gz")
+		assert.equal(tgz[0].stem, "arc.tar")
+		assert.equal(tgz[0].exte, ".gz")
+		assert.equal(tgz[0].link_type, 0)
+		assert.equal(tgz[0].link, null)
+		assert.equal(tgz[0].size, 0n)
+
+		const txz = await native.getAttribute(path.join(DIR, "arc.tar.xz"))
+		assert.equal(txz.length, 1)
+		assert.equal(txz[0].file_type, 3)
+		assert.equal(txz[0].full, path.join(DIR, "arc.tar.xz"))
+		assert.equal(txz[0].base, "")
+		assert.equal(txz[0].rltv, path.join(DIR, "arc.tar.xz"))
+		assert.equal(txz[0].name, "arc.tar.xz")
+		assert.equal(txz[0].stem, "arc.tar")
+		assert.equal(txz[0].exte, ".xz")
+		assert.equal(txz[0].link_type, 0)
+		assert.equal(txz[0].link, null)
+		assert.equal(txz[0].size, 0n)
+	})
+})
