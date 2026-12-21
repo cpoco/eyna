@@ -59,6 +59,8 @@ describe("merge", () => {
 			[{ x: "x1" }, { x: "x2", y: "y2" }, { x: "x2", y: "y2" }],
 			[{ x: "x1" }, { x: [1, 2] }, { x: [1, 2] }],
 			[{ x: [1, 2] }, { x: [3] }, { x: [3, 2] }],
+			[{ a: { x: 1, y: 2 } }, { a: { y: 20, z: 3 } }, { a: { x: 1, y: 20, z: 3 } }],
+			[{ a: { x: 1 } }, { a: { b: { c: 2 } } }, { a: { x: 1, b: { c: 2 } } }],
 		]
 		for (const [target, source, expected] of cases) {
 			Common.merge(target, source)
@@ -255,5 +257,34 @@ describe("merge", () => {
 		Common.merge(target, { a: shared, b: shared })
 		assert.deepEqual(target, { a: { x: 1 }, b: { x: 1 } })
 		assert.notEqual(target["a"], target["b"])
+	})
+
+	it("Object.create(null) をマージできる", () => {
+		{
+			const target = Object.assign(Object.create(null), { a: 1, nested: Object.assign(Object.create(null), { x: 1 }) })
+			const source = Object.assign(Object.create(null), { b: 2, nested: Object.assign(Object.create(null), { y: 2 }) })
+			Common.merge(target, source)
+			assert.equal(Object.getPrototypeOf(target), null)
+			assert.equal(target["a"], 1)
+			assert.equal(target["b"], 2)
+			assert.equal(target["nested"]["x"], 1)
+			assert.equal(target["nested"]["y"], 2)
+		}
+		{
+			const target: Record<string, unknown> = { a: 1 }
+			const source = Object.assign(Object.create(null), { b: 2, nested: Object.assign(Object.create(null), { x: 1 }) })
+			Common.merge(target, source)
+			assert.deepEqual(target, { a: 1, b: 2, nested: { x: 1 } })
+		}
+	})
+
+	it("target と source が同一参照の場合は何もしない", () => {
+		const dict = { a: 1, nested: { b: 2 } }
+		Common.merge(dict, dict)
+		assert.deepEqual(dict, { a: 1, nested: { b: 2 } })
+
+		const arr = [1, [2, 3]]
+		Common.merge(arr, arr)
+		assert.deepEqual(arr, [1, [2, 3]])
 	})
 })
