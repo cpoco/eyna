@@ -26,6 +26,8 @@ export class SystemFragment extends AbstractFragment {
 					},
 					overlay: this.overlay,
 					style: {
+						rootBorderWidth: root.getBorderWidth(),
+						rootNavbarHeight: root.getNavbarHeight(),
 						fontFamily: SysConfig.data.styleFontFamily,
 						fontSize: SysConfig.data.styleFontSize,
 						lineHeight: SysConfig.data.styleLineHeight,

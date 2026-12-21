@@ -12,6 +12,8 @@ type Reactive = {
 		version: boolean
 	}
 	style: {
+		rootBorderWidth: number
+		rootNavbarHeight: number
 		fontFamily: string
 		fontSize: number
 		lineHeight: number
@@ -31,12 +33,30 @@ function _create() {
 			version: false,
 		},
 		style: {
+			rootBorderWidth: -1,
+			rootNavbarHeight: -1,
 			fontFamily: "",
 			fontSize: 0,
 			lineHeight: 0,
 		},
 	})
 
+	vue.watch(
+		() => {
+			return reactive.style.rootBorderWidth
+		},
+		(v) => {
+			document.documentElement.style.setProperty(Conf.STYLE_ROOT_BORDER_WIDTH, `${v}px`)
+		},
+	)
+	vue.watch(
+		() => {
+			return reactive.style.rootNavbarHeight
+		},
+		(v) => {
+			document.documentElement.style.setProperty(Conf.STYLE_ROOT_NAVBAR_HEIGHT, `${v}px`)
+		},
+	)
 	vue.watch(
 		() => {
 			return reactive.style.fontFamily

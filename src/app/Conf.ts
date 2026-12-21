@@ -10,6 +10,9 @@ export const NAVBAR_INACTIVE = {
 }
 export const NAVBAR_HEIGHT = 32
 
+export const STYLE_ROOT_BORDER_WIDTH = "--dynamic-root-border-width"
+export const STYLE_ROOT_NAVBAR_HEIGHT = "--dynamic-root-navbar-height"
+
 export const STYLE_FONT_FAMILY = "--dynamic-font-family"
 export const STYLE_FONT_SIZE = "--dynamic-font-size"
 export const STYLE_LINE_HEIGHT = "--dynamic-line-height"

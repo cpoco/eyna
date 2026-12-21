@@ -8,10 +8,10 @@ root
 	color: var(--foreground)
 	background-color: var(--background)
 
-	border: 1px solid transparent
+	border: var(--dynamic-root-border-width) solid transparent
 
 	display: grid
 	grid-template: \
-		"navbar" calc(env(titlebar-area-height) - 1px) \
-		"client" 1fr                                   \
+		"navbar" var(--dynamic-root-navbar-height) \
+		"client" 1fr                               \
 		/ 1fr

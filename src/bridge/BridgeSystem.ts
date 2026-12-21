@@ -36,6 +36,8 @@ export namespace System {
 				version: boolean
 			}
 			style: {
+				rootBorderWidth: number
+				rootNavbarHeight: number
 				fontFamily: string
 				fontSize: number
 				lineHeight: number

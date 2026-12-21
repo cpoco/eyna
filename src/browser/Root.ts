@@ -189,6 +189,14 @@ class Root {
 		return this.background
 	}
 
+	getBorderWidth(): number {
+		return Platform.win ? 0 : 1
+	}
+
+	getNavbarHeight(): number {
+		return Conf.NAVBAR_HEIGHT - this.getBorderWidth()
+	}
+
 	cut() {
 		this.browser.webContents.cut()
 	}
