@@ -108,5 +108,25 @@ describe("proxyArray", () => {
 
 		a.pop()
 		assert.equal(a.last, "y")
+
+		a[0] = "a"
+		a[1] = "b"
+		assert.equal(a.first, "a")
+		assert.equal(a.last, "b")
+	})
+
+	it("first / last への代入を拒否し target 配列を汚染しない", () => {
+		const raw = [10, 20]
+		const a = Common.proxyArray(raw)
+		assert.throws(() => {
+			;(a as unknown as Record<string, unknown>)["first"] = 99
+		}, TypeError)
+		assert.throws(() => {
+			;(a as unknown as Record<string, unknown>)["last"] = 99
+		}, TypeError)
+		assert.equal(Object.hasOwn(raw, "first"), false)
+		assert.equal(Object.hasOwn(raw, "last"), false)
+		assert.equal(a.first, 10)
+		assert.equal(a.last, 20)
 	})
 })
