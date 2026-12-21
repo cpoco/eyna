@@ -1,9 +1,9 @@
 export function split(strings: readonly string[], splitter: string): string[] {
-	let ret = []
+	const ret = []
 	for (const str of strings) {
-		let ary = str.split(splitter)
+		const ary = str.split(splitter)
 		let i = 0
-		let l = ary.length
+		const l = ary.length
 		for (const s of ary) {
 			i++
 			if (s !== "") {
