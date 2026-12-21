@@ -34,7 +34,10 @@ describe("split", () => {
 			[[",,aa,,bb,,cc,,"], [",", ",", "aa", ",", ",", "bb", ",", ",", "cc", ",", ","]],
 			[["aa,bb,cc", "dd,ee,ff"], ["aa", ",", "bb", ",", "cc", "dd", ",", "ee", ",", "ff"]],
 			[[",aa,bb,cc,", ",dd,ee,ff,"], [",", "aa", ",", "bb", ",", "cc", ",", ",", "dd", ",", "ee", ",", "ff", ","]],
-			[[",,aa,,bb,,", ",,cc,,dd,,"], [",", ",", "aa", ",", ",", "bb", ",", ",", ",", ",", "cc", ",", ",", "dd", ",", ","]],
+			[
+				[",,aa,,bb,,", ",,cc,,dd,,"],
+				[",", ",", "aa", ",", ",", "bb", ",", ",", ",", ",", "cc", ",", ",", "dd", ",", ","],
+			],
 		]
 		for (const [strings, expected] of cases) {
 			assert.deepEqual(Common.split(strings, ","), expected)

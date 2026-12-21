@@ -153,21 +153,21 @@ describe("merge", () => {
 	it("プロトタイプ汚染しない", () => {
 		{
 			const target: Record<string, unknown> = {}
-			Common.merge(target, JSON.parse('{"__proto__":{"polluted":true}}'))
+			Common.merge(target, JSON.parse("{\"__proto__\":{\"polluted\":true}}"))
 			assert.deepEqual(target, {})
 			assert.equal(Object.hasOwn(Object.prototype, "polluted"), false)
 			assert.equal(({} as Record<string, unknown>)["polluted"], undefined)
 		}
 		{
 			const target: Record<string, unknown> = {}
-			Common.merge(target, { nested: JSON.parse('{"__proto__":{"polluted":true}}') })
+			Common.merge(target, { nested: JSON.parse("{\"__proto__\":{\"polluted\":true}}") })
 			assert.deepEqual(target, { nested: {} })
 			assert.equal(Object.hasOwn(Object.prototype, "polluted"), false)
 			assert.equal(({} as Record<string, unknown>)["polluted"], undefined)
 		}
 		{
 			const target: Record<string, unknown> = {}
-			Common.merge(target, JSON.parse('{"constructor":{"prototype":{"polluted":true}}}'))
+			Common.merge(target, JSON.parse("{\"constructor\":{\"prototype\":{\"polluted\":true}}}"))
 			assert.deepEqual(target, {})
 			assert.equal(Object.hasOwn(Object.prototype, "polluted"), false)
 			assert.equal(({} as Record<string, unknown>)["polluted"], undefined)
