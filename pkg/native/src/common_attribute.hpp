@@ -248,88 +248,91 @@ void attribute(_attribute& attribute)
 
 	#elif OS_MAC64
 
-		struct stat st;
+		@autoreleasepool {
 
-		if (-1 != lstat(attribute.full.c_str(), &st)) {
+			struct stat st;
 
-			NSURL* url = [NSURL fileURLWithPath:[NSString stringWithCString:attribute.full.c_str() encoding:NSUTF8StringEncoding]];
+			if (-1 != lstat(attribute.full.c_str(), &st)) {
 
-			NSError* error = nil;
-			NSDictionary* dic = [url resourceValuesForKeys:@[
-				NSURLFileResourceTypeKey,
-				NSURLIsAliasFileKey,
-				NSURLIsUserImmutableKey,
-				NSURLIsHiddenKey,
-				NSURLIsSystemImmutableKey
-			] error:&error];
+				NSURL* url = [NSURL fileURLWithPath:[NSString stringWithCString:attribute.full.c_str() encoding:NSUTF8StringEncoding]];
 
-			if (error != nil) {
-				return;
-			}
+				NSError* error = nil;
+				NSDictionary* dic = [url resourceValuesForKeys:@[
+					NSURLFileResourceTypeKey,
+					NSURLIsAliasFileKey,
+					NSURLIsUserImmutableKey,
+					NSURLIsHiddenKey,
+					NSURLIsSystemImmutableKey
+				] error:&error];
 
-			attribute.size = st.st_size;
-			attribute.ctime = st.st_birthtimespec.tv_sec * 1000000000 + st.st_birthtimespec.tv_nsec;
-			attribute.mtime = st.st_mtimespec.tv_sec * 1000000000 + st.st_mtimespec.tv_nsec;
-
-			NSString* type = [dic objectForKey:NSURLFileResourceTypeKey];
-
-			attribute.mac_attribute = _string_t([type UTF8String]);
-
-			if ([type isEqualToString:NSURLFileResourceTypeSymbolicLink]) {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
-			}
-			else if ([type isEqualToString:NSURLFileResourceTypeDirectory]) {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY;
-			}
-			else if ([type isEqualToString:NSURLFileResourceTypeRegular]) {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_FILE;
-			}
-			else {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_SPECIAL;
-			}
-
-			if ([[dic objectForKey:NSURLIsUserImmutableKey] boolValue]) {
-				attribute.opt |= OPT_READONLY;
-			}
-			if ([[dic objectForKey:NSURLIsHiddenKey] boolValue]) {
-				attribute.opt |= OPT_HIDDEN;
-			}
-			if ([[dic objectForKey:NSURLIsSystemImmutableKey] boolValue]) {
-				attribute.opt |= OPT_SYSTEM;
-			}
-
-			NSString* cloud;
-			if ([url getResourceValue:&cloud forKey:NSURLUbiquitousItemDownloadingStatusKey error:&error]) {
-				if ([cloud isEqualToString:NSURLUbiquitousItemDownloadingStatusNotDownloaded]) {
-					attribute.opt |= OPT_CLOUD;
+				if (error != nil) {
+					return;
 				}
-			}
 
-			if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
-				attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
+				attribute.size = st.st_size;
+				attribute.ctime = st.st_birthtimespec.tv_sec * 1000000000 + st.st_birthtimespec.tv_nsec;
+				attribute.mtime = st.st_mtimespec.tv_sec * 1000000000 + st.st_mtimespec.tv_nsec;
 
-				_char_t link[PATH_MAX] = {};
-				if (-1 != readlink(attribute.full.c_str(), link, PATH_MAX)) {
-					attribute.link = std::filesystem::path(_string_t(link));
+				NSString* type = [dic objectForKey:NSURLFileResourceTypeKey];
+
+				attribute.mac_attribute = _string_t([type UTF8String]);
+
+				if ([type isEqualToString:NSURLFileResourceTypeSymbolicLink]) {
+					attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
 				}
-			}
-			else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
-				if ([[dic objectForKey:NSURLIsAliasFileKey] boolValue]) {
-					attribute.link_type = LINK_TYPE::LINK_TYPE_BOOKMARK;
+				else if ([type isEqualToString:NSURLFileResourceTypeDirectory]) {
+					attribute.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY;
+				}
+				else if ([type isEqualToString:NSURLFileResourceTypeRegular]) {
+					attribute.file_type = FILE_TYPE::FILE_TYPE_FILE;
+				}
+				else {
+					attribute.file_type = FILE_TYPE::FILE_TYPE_SPECIAL;
+				}
 
-					// int options = NSURLBookmarkResolutionWithoutUI | NSURLBookmarkResolutionWithoutMounting; // マウントボリューム先の場合は自動接続を行わない
-					// NSURL* bookmark = [NSURL URLByResolvingAliasFileAtURL:url options:options error:&error];
-					// if (error == nil) {
-					// 	attribute.link = std::filesystem::path(_string_t([[bookmark path] UTF8String]));
-					// }
-					NSData* data = [NSURL bookmarkDataWithContentsOfURL:url error:&error];
-					if (error == nil) {
-						NSDictionary* d = [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:data];
-						attribute.link = std::filesystem::path(_string_t([[d objectForKey:NSURLPathKey] UTF8String]));
+				if ([[dic objectForKey:NSURLIsUserImmutableKey] boolValue]) {
+					attribute.opt |= OPT_READONLY;
+				}
+				if ([[dic objectForKey:NSURLIsHiddenKey] boolValue]) {
+					attribute.opt |= OPT_HIDDEN;
+				}
+				if ([[dic objectForKey:NSURLIsSystemImmutableKey] boolValue]) {
+					attribute.opt |= OPT_SYSTEM;
+				}
+
+				NSString* cloud;
+				if ([url getResourceValue:&cloud forKey:NSURLUbiquitousItemDownloadingStatusKey error:&error]) {
+					if ([cloud isEqualToString:NSURLUbiquitousItemDownloadingStatusNotDownloaded]) {
+						attribute.opt |= OPT_CLOUD;
+					}
+				}
+
+				if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
+					attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
+
+					_char_t link[PATH_MAX] = {};
+					if (-1 != readlink(attribute.full.c_str(), link, PATH_MAX)) {
+						attribute.link = std::filesystem::path(_string_t(link));
+					}
+				}
+				else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
+					if ([[dic objectForKey:NSURLIsAliasFileKey] boolValue]) {
+						attribute.link_type = LINK_TYPE::LINK_TYPE_BOOKMARK;
+
+						// int options = NSURLBookmarkResolutionWithoutUI | NSURLBookmarkResolutionWithoutMounting; // マウントボリューム先の場合は自動接続を行わない
+						// NSURL* bookmark = [NSURL URLByResolvingAliasFileAtURL:url options:options error:&error];
+						// if (error == nil) {
+						// 	attribute.link = std::filesystem::path(_string_t([[bookmark path] UTF8String]));
+						// }
+						NSData* data = [NSURL bookmarkDataWithContentsOfURL:url error:&error];
+						if (error == nil) {
+							NSDictionary* d = [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:data];
+							attribute.link = std::filesystem::path(_string_t([[d objectForKey:NSURLPathKey] UTF8String]));
+						}
 					}
 				}
 			}
-		}
+		} // @autoreleasepool
 
 	#endif
 }

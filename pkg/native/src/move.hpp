@@ -67,15 +67,17 @@ static void move_async(uv_work_t* req)
 
 	#elif OS_MAC64
 
-		NSError* error = nil;
-		BOOL ret = [[NSFileManager defaultManager]
-			moveItemAtPath:[NSString stringWithCString:work->src.c_str() encoding:NSUTF8StringEncoding]
-			toPath:[NSString stringWithCString:work->dst.c_str() encoding:NSUTF8StringEncoding]
-			error:&error];
+		@autoreleasepool {
+			NSError* error = nil;
+			BOOL ret = [[NSFileManager defaultManager]
+				moveItemAtPath:[NSString stringWithCString:work->src.c_str() encoding:NSUTF8StringEncoding]
+				toPath:[NSString stringWithCString:work->dst.c_str() encoding:NSUTF8StringEncoding]
+				error:&error];
 
-		if (!ret || error) {
-			work->error = true;
-		}
+			if (!ret || error) {
+				work->error = true;
+			}
+		} // @autoreleasepool
 
 	#endif
 }

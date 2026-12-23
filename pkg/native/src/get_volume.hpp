@@ -34,23 +34,25 @@ static void get_volume_async(uv_work_t *req)
 			}
 		}
 	#elif OS_MAC64
-		NSArray* array = [[NSFileManager defaultManager]
-			mountedVolumeURLsIncludingResourceValuesForKeys:@[NSURLVolumeNameKey]
-			options:NSVolumeEnumerationSkipHiddenVolumes];
+		@autoreleasepool {
+			NSArray* array = [[NSFileManager defaultManager]
+				mountedVolumeURLsIncludingResourceValuesForKeys:@[NSURLVolumeNameKey]
+				options:NSVolumeEnumerationSkipHiddenVolumes];
 
-		for (NSURL* url in array) {
-			NSString* name = nil;
-			[url getResourceValue:&name forKey:NSURLVolumeNameKey error:nil];
-			if (name == nil) {
-				name = [[url path] lastPathComponent];
+			for (NSURL* url in array) {
+				NSString* name = nil;
+				[url getResourceValue:&name forKey:NSURLVolumeNameKey error:nil];
+				if (name == nil) {
+					name = [[url path] lastPathComponent];
+				}
+
+				work->volumes.push_back(_volume());
+
+				_volume& v = work->volumes.back();
+				v.name = _string_t([name UTF8String]);
+				v.full = std::filesystem::path(_string_t([[url path] UTF8String]));
 			}
-
-			work->volumes.push_back(_volume());
-
-			_volume& v = work->volumes.back();
-			v.name = _string_t([name UTF8String]);
-			v.full = std::filesystem::path(_string_t([[url path] UTF8String]));
-		}
+		} // @autoreleasepool
 	#endif
 }
 

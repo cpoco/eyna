@@ -40,14 +40,16 @@ static void move_to_trash_async(uv_work_t* req)
 
 	#elif OS_MAC64
 
-		NSURL* url = [NSURL fileURLWithPath:[NSString stringWithCString:work->abst.c_str() encoding:NSUTF8StringEncoding]];
+		@autoreleasepool {
+			NSURL* url = [NSURL fileURLWithPath:[NSString stringWithCString:work->abst.c_str() encoding:NSUTF8StringEncoding]];
 
-		NSError* error = nil;
-		BOOL ret = [[NSFileManager defaultManager] trashItemAtURL:url resultingItemURL:nil error:&error];
+			NSError* error = nil;
+			BOOL ret = [[NSFileManager defaultManager] trashItemAtURL:url resultingItemURL:nil error:&error];
 
-		if (!ret || error) {
-			work->error = true;
-		}
+			if (!ret || error) {
+				work->error = true;
+			}
+		} // @autoreleasepool
 
 	#endif
 }
