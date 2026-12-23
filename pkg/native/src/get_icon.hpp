@@ -33,41 +33,35 @@ static void get_icon_async(uv_work_t* req)
 			return;
 		}
 
-		IWICImagingFactory* factory = NULL;
-		CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
-
-		IWICBitmapEncoder* encoder = NULL;
-		factory->CreateEncoder(GUID_ContainerFormatPng, NULL, &encoder);
-
-		IStream* stream = NULL;
-		CreateStreamOnHGlobal(NULL, TRUE, &stream);
-		encoder->Initialize(stream, WICBitmapEncoderNoCache);
-
-		IWICBitmap* bitmap = NULL;
-		factory->CreateBitmapFromHBITMAP(info.hbmColor, NULL, WICBitmapUseAlpha, &bitmap);
-
-		IWICBitmapFrameEncode* flame = NULL;
-		encoder->CreateNewFrame(&flame, NULL);
-		flame->Initialize(NULL);
-		flame->WriteSource(bitmap, NULL);
-		flame->Commit();
-		encoder->Commit();
-
+		Microsoft::WRL::ComPtr<IWICImagingFactory> factory;
+		Microsoft::WRL::ComPtr<IWICBitmapEncoder> encoder;
+		Microsoft::WRL::ComPtr<IStream> stream;
+		Microsoft::WRL::ComPtr<IWICBitmap> bitmap;
+		Microsoft::WRL::ComPtr<IWICBitmapFrameEncode> flame;
 		STATSTG stat = {};
-		stream->Stat(&stat, STATFLAG_NONAME);
-
-		work->size = static_cast<size_t>(stat.cbSize.QuadPart);
-		work->data = new char[work->size];
-
 		LARGE_INTEGER zero = {};
-		stream->Seek(zero, STREAM_SEEK_SET, NULL);
-		stream->Read(work->data, work->size, NULL);
 
-		flame->Release();
-		bitmap->Release();
-		stream->Release();
-		encoder->Release();
-		factory->Release();
+		if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))
+			&& SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, NULL, &encoder))
+			&& SUCCEEDED(CreateStreamOnHGlobal(NULL, TRUE, &stream))
+			&& SUCCEEDED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache))
+			&& SUCCEEDED(factory->CreateBitmapFromHBITMAP(info.hbmColor, NULL, WICBitmapUseAlpha, &bitmap))
+			&& SUCCEEDED(encoder->CreateNewFrame(&flame, NULL))
+			&& SUCCEEDED(flame->Initialize(NULL))
+			&& SUCCEEDED(flame->WriteSource(bitmap.Get(), NULL))
+			&& SUCCEEDED(flame->Commit())
+			&& SUCCEEDED(encoder->Commit())
+			&& SUCCEEDED(stream->Stat(&stat, STATFLAG_NONAME))
+			&& SUCCEEDED(stream->Seek(zero, STREAM_SEEK_SET, NULL)))
+		{
+			work->size = static_cast<size_t>(stat.cbSize.QuadPart);
+			work->data = new char[work->size];
+
+			if (FAILED(stream->Read(work->data, work->size, NULL))) {
+				delete[] work->data;
+				work->data = nullptr;
+			}
+		}
 
 		DeleteObject(info.hbmColor);
 		DeleteObject(info.hbmMask);
