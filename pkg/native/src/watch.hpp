@@ -20,12 +20,14 @@ class _watch_map
 
 public:
 
-	~_watch_map()
+	void clear()
 	{
 		for (auto& [key, data] : map) {
+			uv_fs_event_stop(data->event);
 			data->callback.Reset();
 			uv_close((uv_handle_t*)data->event, &_watch_map::release);
 		}
+		map.clear();
 	}
 
 	void add(const int32_t _id, const std::filesystem::path& _path, const v8::Local<v8::Function>& _callback)
