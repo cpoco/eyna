@@ -35,6 +35,7 @@
 	#include <shlobj.h>
 	#include <commoncontrols.h>
 	#include <wincodec.h>
+	#include <wrl/client.h>
 #elif OS_MAC64
 	#import <AppKit/AppKit.h>
 	#include <unistd.h>

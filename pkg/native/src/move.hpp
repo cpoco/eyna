@@ -51,25 +51,19 @@ static void move_async(uv_work_t* req)
 		std::replace(src.begin(), src.end(), L'/', L'\\');
 		std::replace(dst.begin(), dst.end(), L'/', L'\\');
 
-		IFileOperation* fo;
-		CoCreateInstance(CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fo));
-		fo->SetOperationFlags(FOF_NO_UI | FOFX_SHOWELEVATIONPROMPT);
+		Microsoft::WRL::ComPtr<IFileOperation> fo;
+		Microsoft::WRL::ComPtr<IShellItem> isrc;
+		Microsoft::WRL::ComPtr<IShellItem> idst;
 
-		IShellItem* isrc;
-		SHCreateItemFromParsingName(src.c_str(), NULL, IID_PPV_ARGS(&isrc));
-		IShellItem* idst;
-		SHCreateItemFromParsingName(dst.c_str(), NULL, IID_PPV_ARGS(&idst));
-
-		fo->MoveItem(isrc, idst, file.c_str(), NULL);
-
-		if (FAILED(fo->PerformOperations())) {
+		if (FAILED(CoCreateInstance(CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fo)))
+			|| FAILED(fo->SetOperationFlags(FOF_NO_UI | FOFX_SHOWELEVATIONPROMPT))
+			|| FAILED(SHCreateItemFromParsingName(src.c_str(), NULL, IID_PPV_ARGS(&isrc)))
+			|| FAILED(SHCreateItemFromParsingName(dst.c_str(), NULL, IID_PPV_ARGS(&idst)))
+			|| FAILED(fo->MoveItem(isrc.Get(), idst.Get(), file.c_str(), NULL))
+			|| FAILED(fo->PerformOperations()))
+		{
 			work->error = true;
 		}
-
-		idst->Release();
-		isrc->Release();
-
-		fo->Release();
 
 	#elif OS_MAC64
 

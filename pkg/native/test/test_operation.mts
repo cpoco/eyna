@@ -99,6 +99,27 @@ describe("operation", () => {
 			async () => await native.moveToTrash(path.join(TEST, "test-not-exist-directory")),
 			(err) => err === ERROR.FAILED,
 		)
+
+		const SRC = path.join(TEST, "test-not-exist-src")
+		const DST = path.join(TEST, "test-not-exist-directory", "file")
+
+		if (await native.exists(SRC)) {
+			await native.moveToTrash(SRC)
+		}
+		await native.createFile(SRC)
+
+		await assert.rejects(
+			async () => await native.copy(SRC, DST),
+			(err) => err === ERROR.FAILED,
+		)
+
+		await assert.rejects(
+			async () => await native.move(SRC, DST),
+			(err) => err === ERROR.FAILED,
+		)
+
+		assert.equal(await native.exists(SRC), true)
+		await native.moveToTrash(SRC)
 	})
 
 	it("ドットを含むトラバーサルパスは INVALID_PATH エラーになる", async () => {

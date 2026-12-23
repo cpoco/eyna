@@ -26,22 +26,17 @@ static void move_to_trash_async(uv_work_t* req)
 
 		std::replace(work->abst.begin(), work->abst.end(), L'/', L'\\');
 
-		IFileOperation* fo;
-		CoCreateInstance(CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fo));
-		fo->SetOperationFlags(FOF_NO_UI | FOFX_SHOWELEVATIONPROMPT | FOFX_RECYCLEONDELETE | FOFX_ADDUNDORECORD);
+		Microsoft::WRL::ComPtr<IFileOperation> fo;
+		Microsoft::WRL::ComPtr<IShellItem> item;
 
-		IShellItem* item;
-		SHCreateItemFromParsingName(work->abst.c_str(), NULL, IID_PPV_ARGS(&item));
-
-		fo->DeleteItem(item, NULL);
-
-		if (FAILED(fo->PerformOperations())) {
+		if (FAILED(CoCreateInstance(CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fo)))
+			|| FAILED(fo->SetOperationFlags(FOF_NO_UI | FOFX_SHOWELEVATIONPROMPT | FOFX_RECYCLEONDELETE | FOFX_ADDUNDORECORD))
+			|| FAILED(SHCreateItemFromParsingName(work->abst.c_str(), NULL, IID_PPV_ARGS(&item)))
+			|| FAILED(fo->DeleteItem(item.Get(), NULL))
+			|| FAILED(fo->PerformOperations()))
+		{
 			work->error = true;
 		}
-
-		item->Release();
-
-		fo->Release();
 
 	#elif OS_MAC64
 
