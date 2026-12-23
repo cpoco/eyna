@@ -169,6 +169,38 @@ bool is_inside(const std::filesystem::path& path, const std::filesystem::path& d
 
 /*
 // OS_WIN64
+is_same_path(V("C:/path/file"),   V("C:/path/file"));    // true
+is_same_path(V("C:/path/file"),   V("C:/PATH/FILE"));    // true
+is_same_path(V("C:/path/\u00E9"), V("C:/path/e\u0301")); // false (NFC, NFD)
+// OS_MAC64
+is_same_path(V("/path/file"),   V("/path/file"));        // true
+is_same_path(V("/path/file"),   V("/PATH/FILE"));        // true
+is_same_path(V("/path/\u00E9"), V("/path/e\u0301"));     // true (NFC, NFD)
+is_same_path(V("/path/a"),      V("/path/\uFF41"));      // false (半角, 全角)
+*/
+
+bool is_same_path(const std::filesystem::path& a, const std::filesystem::path& b)
+{
+	#if OS_WIN64
+
+		return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL;
+
+	#elif OS_MAC64
+
+		@autoreleasepool {
+			NSString* sa = [NSString stringWithUTF8String:a.c_str()];
+			NSString* sb = [NSString stringWithUTF8String:b.c_str()];
+			if (!sa || !sb) {
+				return a.native() == b.native();
+			}
+			return [sa compare:sb options:NSCaseInsensitiveSearch] == NSOrderedSame;
+		} // @autoreleasepool
+
+	#endif
+}
+
+/*
+// OS_WIN64
 _putws(generic_path(V("C:/path/dir")).c_str());     // C:/path/dir
 _putws(generic_path(V("C:/path/dir/")).c_str());    // C:/path/dir
 _putws(generic_path(V("C:\\path\\dir")).c_str());   // C:/path/dir
