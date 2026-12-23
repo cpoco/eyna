@@ -121,6 +121,8 @@ jobs:
           node --import tsx --test pkg/native/test/test_arc_rar_pw2.mts
           node --import tsx --test pkg/native/test/test_watch.mts
       - run: |
+          node --import tsx --test pkg/native/test/test_jump.mts
+      - run: |
           npm run c
       - run: |
           npm run b
