@@ -153,4 +153,45 @@ describe("operation", () => {
 			)
 		}
 	})
+
+	it("ディレクトリを自身の配下へコピー・移動すると FAILED エラーになる", async () => {
+		const DIR = path.join(TEST, "test-into-self")
+		const SRC = path.join(DIR, "src")
+
+		if (await native.exists(DIR)) {
+			await native.moveToTrash(DIR)
+		}
+		await native.createDirectory(path.join(SRC, "sub"))
+		await native.createFile(path.join(SRC, "file"))
+		await native.createSymlink(path.join(DIR, "link"), path.join(SRC, "sub"))
+
+		for (
+			const dst of [
+				path.join(SRC, "copy"),
+				path.join(SRC, "sub", "copy"),
+				path.join(DIR, "link", "copy"),
+			]
+		) {
+			await assert.rejects(
+				async () => await native.copy(SRC, dst),
+				(err) => err === ERROR.FAILED,
+			)
+			assert.equal(await native.exists(dst), false)
+
+			await assert.rejects(
+				async () => await native.move(SRC, dst),
+				(err) => err === ERROR.FAILED,
+			)
+			assert.equal(await native.exists(dst), false)
+		}
+		assert.equal(await native.exists(path.join(SRC, "file")), true)
+		assert.equal(await native.exists(path.join(SRC, "sub")), true)
+
+		// 名前が SRC に前方一致するだけのディレクトリは配下ではない
+		await native.createDirectory(path.join(DIR, "src2"))
+		await native.copy(SRC, path.join(DIR, "src2", "copy"))
+		assert.equal(await native.exists(path.join(DIR, "src2", "copy", "file")), true)
+
+		await native.moveToTrash(DIR)
+	})
 })

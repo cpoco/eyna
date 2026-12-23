@@ -141,6 +141,26 @@ bool is_traversal(const std::filesystem::path& path)
 	return false;
 }
 
+static bool is_inside(const std::filesystem::path& path, const std::filesystem::path& dir)
+{
+	std::error_code ec;
+
+	std::filesystem::path p = std::filesystem::canonical(path.parent_path(), ec);
+	if (ec) {
+		p = path.parent_path();
+	}
+
+	while (true) {
+		if (std::filesystem::equivalent(p, dir, ec)) {
+			return true;
+		}
+		if (p == p.parent_path()) {
+			return false;
+		}
+		p = p.parent_path();
+	}
+}
+
 /*
 // OS_WIN64
 _putws(generic_path(V("C:/path/dir")).c_str());     // C:/path/dir

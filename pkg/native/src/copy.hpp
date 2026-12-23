@@ -32,6 +32,11 @@ static void copy_async(uv_work_t* req)
 			work->error = true;
 			return;
 		}
+
+		if (src.file_type == FILE_TYPE::FILE_TYPE_DIRECTORY && is_inside(work->dst, work->src)) {
+			work->error = true;
+			return;
+		}
 	}
 
 	/*
