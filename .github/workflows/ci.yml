@@ -101,12 +101,14 @@ jobs:
           node pkg/native/scripts/cmake_node.mts
       - run: |
           node --import tsx pkg/fixture/index.mts
+      - run: |
           node --import tsx --test pkg/native/test/test_compare.mts
           node --import tsx --test pkg/native/test/test_get.mts
           node --import tsx --test pkg/native/test/test_get_depth.mts
           node --import tsx --test pkg/native/test/test_get_regexp.mts
           node --import tsx --test pkg/native/test/test_git.mts
           node --import tsx --test pkg/native/test/test_icon.mts
+          node --import tsx --test pkg/native/test/test_jump.mts
           node --import tsx --test pkg/native/test/test_link.mts
           node --import tsx --test pkg/native/test/test_operation.mts
           node --import tsx --test pkg/native/test/test_time.mts
@@ -120,8 +122,6 @@ jobs:
           node --import tsx --test pkg/native/test/test_arc_rar_pw1.mts
           node --import tsx --test pkg/native/test/test_arc_rar_pw2.mts
           node --import tsx --test pkg/native/test/test_watch.mts
-      - run: |
-          node --import tsx --test pkg/native/test/test_jump.mts
       - run: |
           npm run c
       - run: |
