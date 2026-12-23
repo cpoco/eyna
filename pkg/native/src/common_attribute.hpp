@@ -222,25 +222,20 @@ void attribute(_attribute& attribute)
 
 				if (std::regex_match(attribute.full.extension().c_str(), std::wregex(L"^\\.lnk$", std::regex::flag_type::icase))) {
 
-					IShellLinkW* shell;
-					CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shell));
-
-					IPersistFile* file;
-					shell->QueryInterface(IID_PPV_ARGS(&file));
-
-					file->Load(attribute.full.c_str(), STGM_READ);
-
+					Microsoft::WRL::ComPtr<IShellLinkW> shell;
+					Microsoft::WRL::ComPtr<IPersistFile> file;
 					_char_t out[MAX_PATH] = {};
-					shell->GetPath(out, MAX_PATH, NULL, SLGP_RAWPATH);
 
-					file->Release();
-
-					shell->Release();
-
-					int len = wcslen(out);
-					if (0 < len) {
-						attribute.link_type = LINK_TYPE::LINK_TYPE_SHORTCUT;
-						attribute.link = generic_path(_string_t(out, len));
+					if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shell)))
+						&& SUCCEEDED(shell.As(&file))
+						&& SUCCEEDED(file->Load(attribute.full.c_str(), STGM_READ))
+						&& SUCCEEDED(shell->GetPath(out, MAX_PATH, NULL, SLGP_RAWPATH)))
+					{
+						int len = wcslen(out);
+						if (0 < len) {
+							attribute.link_type = LINK_TYPE::LINK_TYPE_SHORTCUT;
+							attribute.link = generic_path(_string_t(out, len));
+						}
 					}
 				}
 			}
