@@ -147,7 +147,7 @@ bool is_invalid(const std::filesystem::path& path)
 	return path.native().find(V('\0')) != _string_t::npos;
 }
 
-static bool is_inside(const std::filesystem::path& path, const std::filesystem::path& dir)
+bool is_inside(const std::filesystem::path& path, const std::filesystem::path& dir)
 {
 	std::error_code ec;
 
