@@ -20,6 +20,8 @@ static void get_icon_async(uv_work_t* req)
 
 	#if OS_WIN64
 
+		com_scope _com;
+
 		std::replace(work->abst.begin(), work->abst.end(), L'/', L'\\');
 
 		SHFILEINFOW file = {};

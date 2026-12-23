@@ -24,10 +24,6 @@
 
 void cleanup(void* arg)
 {
-	#if OS_WIN64 && !defined(ELECTRON_BUILD)
-		CoUninitialize();
-	#endif
-
 	git_libgit2_shutdown();
 }
 
@@ -36,10 +32,6 @@ void init(v8::Local<v8::Object> exports, v8::Local<v8::Value> module, void* cont
 	node::AddEnvironmentCleanupHook(ISOLATE, cleanup, NULL);
 
 	git_libgit2_init();
-
-	#if OS_WIN64 && !defined(ELECTRON_BUILD)
-		CoInitializeEx(NULL, COINIT_MULTITHREADED);
-	#endif
 
 	#if OS_WIN64
 		setlocale(LC_CTYPE, ".UTF-8");

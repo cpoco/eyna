@@ -20,6 +20,8 @@ void open_properties(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	#if OS_WIN64
 
+		com_scope _com;
+
 		SHObjectProperties(NULL, SHOP_FILEPATH, abst.make_preferred().c_str(), NULL);
 
 	#elif OS_MAC64

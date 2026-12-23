@@ -222,6 +222,8 @@ void attribute(_attribute& attribute)
 
 				if (std::regex_match(attribute.full.extension().c_str(), std::wregex(L"^\\.lnk$", std::regex::flag_type::icase))) {
 
+					com_scope _com;
+
 					Microsoft::WRL::ComPtr<IShellLinkW> shell;
 					Microsoft::WRL::ComPtr<IPersistFile> file;
 					_char_t out[MAX_PATH] = {};

@@ -24,16 +24,21 @@ static void move_to_trash_async(uv_work_t* req)
 
 	#if OS_WIN64
 
+		com_scope _com;
+
 		std::replace(work->abst.begin(), work->abst.end(), L'/', L'\\');
 
 		Microsoft::WRL::ComPtr<IFileOperation> fo;
 		Microsoft::WRL::ComPtr<IShellItem> item;
+		BOOL aborted = FALSE;
 
 		if (FAILED(CoCreateInstance(CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fo)))
 			|| FAILED(fo->SetOperationFlags(FOF_NO_UI | FOFX_SHOWELEVATIONPROMPT | FOFX_RECYCLEONDELETE | FOFX_ADDUNDORECORD))
 			|| FAILED(SHCreateItemFromParsingName(work->abst.c_str(), NULL, IID_PPV_ARGS(&item)))
 			|| FAILED(fo->DeleteItem(item.Get(), NULL))
-			|| FAILED(fo->PerformOperations()))
+			|| FAILED(fo->PerformOperations())
+			|| FAILED(fo->GetAnyOperationsAborted(&aborted))
+			|| aborted)
 		{
 			work->error = true;
 		}

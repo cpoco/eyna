@@ -50,6 +50,8 @@ static void copy_async(uv_work_t* req)
 
 	#if OS_WIN64
 
+		com_scope _com;
+
 		_string_t src(work->src.c_str());
 		_string_t dst(work->dst.parent_path().c_str());
 		_string_t file(work->dst.filename().c_str());
@@ -59,13 +61,16 @@ static void copy_async(uv_work_t* req)
 		Microsoft::WRL::ComPtr<IFileOperation> fo;
 		Microsoft::WRL::ComPtr<IShellItem> isrc;
 		Microsoft::WRL::ComPtr<IShellItem> idst;
+		BOOL aborted = FALSE;
 
 		if (FAILED(CoCreateInstance(CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fo)))
 			|| FAILED(fo->SetOperationFlags(FOF_NO_UI | FOFX_SHOWELEVATIONPROMPT))
 			|| FAILED(SHCreateItemFromParsingName(src.c_str(), NULL, IID_PPV_ARGS(&isrc)))
 			|| FAILED(SHCreateItemFromParsingName(dst.c_str(), NULL, IID_PPV_ARGS(&idst)))
 			|| FAILED(fo->CopyItem(isrc.Get(), idst.Get(), file.c_str(), NULL))
-			|| FAILED(fo->PerformOperations()))
+			|| FAILED(fo->PerformOperations())
+			|| FAILED(fo->GetAnyOperationsAborted(&aborted))
+			|| aborted)
 		{
 			work->error = true;
 		}

@@ -20,6 +20,8 @@ static void get_icon_type_async(uv_work_t* req)
 
 	#if OS_WIN64
 
+		com_scope _com;
+
 		SHFILEINFOW file = {};
 		if (work->exte.size() == 0) {
 			if (SHGetFileInfoW(L"file", FILE_ATTRIBUTE_NORMAL, &file, sizeof(file), SHGFI_ICON | SHGFI_USEFILEATTRIBUTES) == 0) {

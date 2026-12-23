@@ -57,6 +57,28 @@ struct callback_scope
 };
 
 #if OS_WIN64
+struct com_scope
+{
+	HRESULT hr;
+
+	com_scope()
+		: hr(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))
+	{
+	}
+
+	~com_scope()
+	{
+		if (SUCCEEDED(hr)) {
+			CoUninitialize();
+		}
+	}
+
+	com_scope(const com_scope&) = delete;
+	com_scope& operator=(const com_scope&) = delete;
+};
+#endif
+
+#if OS_WIN64
 	static_assert( sizeof(wchar_t) ==  sizeof(uint16_t), "wchar_t and uint16_t must have same size");
 	static_assert(alignof(wchar_t) == alignof(uint16_t), "wchar_t and uint16_t must have same alignment");
 #endif
