@@ -83,6 +83,9 @@ static void get_archive_async(uv_work_t* req)
 	if (it == IT_HEADER_ENCRYPTED) {
 		work->henc = true;
 	}
+	else if (it != IT_SUCCESS) {
+		work->e++;
+	}
 }
 
 // uv_after_work_cb

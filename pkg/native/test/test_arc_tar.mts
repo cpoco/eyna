@@ -1,12 +1,13 @@
 // node --import tsx --test pkg/native/test/test_arc_tar.mts
 
 import assert from "node:assert/strict"
+import fs from "node:fs/promises"
 import path from "node:path/posix"
 import { describe, it } from "node:test"
 
 import * as native from "@eyna/native/lib/browser.ts"
 
-import { ERROR, readStream } from "./_util.mts"
+import { ERROR, readStream, TEST } from "./_util.mts"
 
 describe("archive (tar)", () => {
 	const TAR = path.join(import.meta.dirname ?? __dirname, "fixtures", "test.tar")
@@ -143,6 +144,25 @@ describe("archive (tar)", () => {
 		for (const name of ["🍋", "🍋‍🟩", "file.txt", "dir/file.txt"]) {
 			const entry = await native.getArchiveEntry(DOT, name)
 			assert.equal((await readStream(entry.reader)).toString(), name)
+		}
+	})
+
+	it("開けない・途中で読めないアーカイブの getArchive は e=1 になる", async () => {
+		const DIR = path.join(TEST, "archive-broken")
+		const GARBAGE = path.join(DIR, "garbage.tar")
+		const TRUNCATED = path.join(DIR, "truncated.tar")
+
+		await fs.rm(DIR, { recursive: true, force: true })
+		await fs.mkdir(DIR, { recursive: true })
+		await fs.writeFile(GARBAGE, "not an archive".repeat(100))
+		// 4 件目のヘッダー（5120 バイト目から）の途中で切る
+		await fs.writeFile(TRUNCATED, (await fs.readFile(TAR)).subarray(0, 5220))
+
+		for (const [abst, length] of [[TAR + ".not-found", 0], [GARBAGE, 0], [TRUNCATED, 3]] as const) {
+			const arc = await native.getArchive(abst, "", 10)
+			assert.equal(arc.e, 1, abst)
+			assert.equal(arc.henc, false, abst)
+			assert.equal(arc.list.length, length, abst)
 		}
 	})
 
