@@ -131,6 +131,21 @@ describe("archive (tar)", () => {
 		assert.equal(buf5.toString(), "🟩")
 	})
 
+	it("エントリ名が ./ で始まるアーカイブを test.tar と同じように一覧・読み込みできる", async () => {
+		const DOT = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_dot.tar")
+
+		for (const [base, depth] of [["", 10], ["dir", 0]] as const) {
+			const dot = await native.getArchive(DOT, base, depth)
+			const arc = await native.getArchive(TAR, base, depth)
+			assert.deepEqual({ ...dot, full: "" }, { ...arc, full: "" })
+		}
+
+		for (const name of ["🍋", "🍋‍🟩", "file.txt", "dir/file.txt"]) {
+			const entry = await native.getArchiveEntry(DOT, name)
+			assert.equal((await readStream(entry.reader)).toString(), name)
+		}
+	})
+
 	it("存在しないエントリ・アーカイブ・不正なパスはエラーになる", async () => {
 		await assert.rejects(
 			async () => await native.getArchiveEntry(TAR, "not-found.txt"),

@@ -91,6 +91,26 @@ func main() {
 
 		tarWrite(w, "dir/dir/dir/dir/dir/", nil)
 	}
+
+	{
+		f, _ := os.Create("test_dot.tar")
+		defer f.Close()
+
+		w := tarWriter(f)
+		defer w.Close()
+
+		tarWrite(w, "./", nil)
+
+		tarWrite(w, "./🍋", []byte("🍋"))
+		tarWrite(w, "./🍋‍🟩", []byte("🍋‍🟩"))
+
+		tarWrite(w, "./file.txt", []byte("file.txt"))
+
+		tarWrite(w, "./dir/", nil)
+		tarWrite(w, "./dir/file.txt", []byte("dir/file.txt"))
+
+		tarWrite(w, "./dir/dir/dir/dir/dir/", nil)
+	}
 }
 
 func zipWriter(w io.Writer) *zip.Writer {

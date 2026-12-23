@@ -36,7 +36,9 @@ static void get_archive_async(uv_work_t* req)
 			populate_entry(ent, entry);
 
 			if (ent.full.empty()) {
-				work->e++;
+				if (0 <= ent.depth) {
+					work->e++;
+				}
 			}
 			else if (compare_path(work->min_depth, work->base, ent.full)) {
 				for (int i = work->min_depth; i <= work->max_depth; i++) {

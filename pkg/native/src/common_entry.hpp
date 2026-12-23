@@ -36,7 +36,15 @@ void populate_entry(_entry& out, struct archive_entry* entry)
 
 	const char8_t* path = (char8_t*)archive_entry_pathname_utf8(entry);
 	if (path != nullptr) {
-		out.full = path;
+		std::u8string_view name(path);
+		while (name == u8"." || name.starts_with(u8"./")) {
+			name.remove_prefix(1);
+			while (name.starts_with(u8"/")) {
+				name.remove_prefix(1);
+			}
+		}
+
+		out.full = name;
 		out.depth = std::ranges::distance(out.full) - 1;
 		if (!out.full.has_filename()) {
 			out.depth--;
