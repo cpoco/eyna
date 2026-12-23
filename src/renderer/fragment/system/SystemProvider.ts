@@ -41,49 +41,17 @@ function _create() {
 		},
 	})
 
-	vue.watch(
-		() => {
-			return reactive.style.rootBorderWidth
-		},
-		(v) => {
-			document.documentElement.style.setProperty(Conf.STYLE_ROOT_BORDER_WIDTH, `${v}px`)
-		},
-	)
-	vue.watch(
-		() => {
-			return reactive.style.rootNavbarHeight
-		},
-		(v) => {
-			document.documentElement.style.setProperty(Conf.STYLE_ROOT_NAVBAR_HEIGHT, `${v}px`)
-		},
-	)
-	vue.watch(
-		() => {
-			return reactive.style.fontFamily
-		},
-		(v) => {
-			document.documentElement.style.setProperty(Conf.STYLE_FONT_FAMILY, v)
-		},
-	)
-	vue.watch(
-		() => {
-			return reactive.style.fontSize
-		},
-		(v) => {
-			document.documentElement.style.setProperty(Conf.STYLE_FONT_SIZE, `${v}px`)
-		},
-	)
-	vue.watch(
-		() => {
-			return reactive.style.lineHeight
-		},
-		(v) => {
-			document.documentElement.style.setProperty(Conf.STYLE_LINE_HEIGHT, `${v}px`)
-		},
-	)
+	const update = () => {
+		document.documentElement.style.setProperty(Conf.STYLE_ROOT_BORDER_WIDTH, `${reactive.style.rootBorderWidth}px`)
+		document.documentElement.style.setProperty(Conf.STYLE_ROOT_NAVBAR_HEIGHT, `${reactive.style.rootNavbarHeight}px`)
+		document.documentElement.style.setProperty(Conf.STYLE_FONT_FAMILY, reactive.style.fontFamily)
+		document.documentElement.style.setProperty(Conf.STYLE_FONT_SIZE, `${reactive.style.fontSize}px`)
+		document.documentElement.style.setProperty(Conf.STYLE_LINE_HEIGHT, `${reactive.style.lineHeight}px`)
+	}
 
 	return {
 		reactive,
+		update,
 	}
 }
 

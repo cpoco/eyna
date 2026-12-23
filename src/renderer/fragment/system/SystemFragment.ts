@@ -43,6 +43,7 @@ export const V = vue.defineComponent({
 					sys.reactive.app = data.app
 					sys.reactive.overlay = data.overlay
 					sys.reactive.style = data.style
+					sys.update()
 				})
 		}
 
