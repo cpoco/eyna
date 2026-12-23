@@ -112,14 +112,14 @@ void compare(const v8::FunctionCallbackInfo<v8::Value>& info)
 	work->promise.Reset(ISOLATE, promise);
 
 	work->abst1 = generic_path(to_string<_char_t>(info[0].As<v8::String>()));
-	if (is_relative(work->abst1) || is_traversal(work->abst1)) {
+	if (is_relative(work->abst1) || is_traversal(work->abst1) || is_invalid(work->abst1)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete work;
 		return;
 	}
 
 	work->abst2 = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
-	if (is_relative(work->abst2) || is_traversal(work->abst2)) {
+	if (is_relative(work->abst2) || is_traversal(work->abst2) || is_invalid(work->abst2)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete work;
 		return;

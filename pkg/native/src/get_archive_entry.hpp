@@ -205,13 +205,13 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 	async->resolved = false;
 
 	async->abst = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
-	if (is_relative(async->abst) || is_traversal(async->abst)) {
+	if (is_relative(async->abst) || is_traversal(async->abst) || is_invalid(async->abst)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete async;
 		return;
 	}
 	async->path = generic_path(to_string<_char_t>(info[2].As<v8::String>()));
-	if (is_traversal(async->path)) {
+	if (is_traversal(async->path) || is_invalid(async->path)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_T_PATH));
 		delete async;
 		return;

@@ -89,7 +89,7 @@ void move_to_trash(const v8::FunctionCallbackInfo<v8::Value>& info)
 	work->promise.Reset(ISOLATE, promise);
 
 	work->abst = generic_path(to_string<_char_t>(info[0].As<v8::String>()));
-	if (is_relative(work->abst) || is_traversal(work->abst)) {
+	if (is_relative(work->abst) || is_traversal(work->abst) || is_invalid(work->abst)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete work;
 		return;

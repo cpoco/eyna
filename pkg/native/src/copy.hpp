@@ -122,14 +122,14 @@ void copy(const v8::FunctionCallbackInfo<v8::Value>& info)
 	work->promise.Reset(ISOLATE, promise);
 
 	work->src = generic_path(to_string<_char_t>(info[0].As<v8::String>()));
-	if (is_relative(work->src) || is_traversal(work->src)) {
+	if (is_relative(work->src) || is_traversal(work->src) || is_invalid(work->src)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete work;
 		return;
 	}
 
 	work->dst = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
-	if (is_relative(work->dst) || is_traversal(work->dst)) {
+	if (is_relative(work->dst) || is_traversal(work->dst) || is_invalid(work->dst)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete work;
 		return;

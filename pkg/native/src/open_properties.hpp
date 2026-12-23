@@ -13,7 +13,7 @@ void open_properties(const v8::FunctionCallbackInfo<v8::Value>& info)
 	}
 
 	std::filesystem::path abst = generic_path(to_string<_char_t>(info[0].As<v8::String>()));
-	if (is_relative(abst) || is_traversal(abst)) {
+	if (is_relative(abst) || is_traversal(abst) || is_invalid(abst)) {
 		info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, false));
 		return;
 	}

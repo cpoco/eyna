@@ -175,6 +175,34 @@ describe("operation", () => {
 		}
 	})
 
+	it("NUL を含むパスは INVALID_PATH エラーになる", async () => {
+		const DIR = path.join(TEST, "test-nul")
+		const SUB = path.join(DIR, "sub")
+
+		if (await native.exists(DIR)) {
+			await native.moveToTrash(DIR)
+		}
+		await native.createDirectory(SUB)
+
+		// NUL の手前で切れると、exists と moveToTrash は DIR、createFile は SUB/a が対象になる
+		for (
+			const operation of [
+				() => native.exists(`${SUB}/..\0`),
+				() => native.createFile(`${SUB}/a\0b`),
+				() => native.moveToTrash(`${SUB}/..\0`),
+			]
+		) {
+			await assert.rejects(
+				operation,
+				(err) => err === ERROR.INVALID_PATH,
+			)
+		}
+		assert.equal(await native.exists(path.join(SUB, "a")), false)
+		assert.equal(await native.exists(SUB), true)
+
+		await native.moveToTrash(DIR)
+	})
+
 	it("ディレクトリを自身の配下へコピー・移動すると FAILED エラーになる", async () => {
 		const DIR = path.join(TEST, "test-into-self")
 		const SRC = path.join(DIR, "src")

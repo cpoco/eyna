@@ -86,14 +86,14 @@ void create_symlink(const v8::FunctionCallbackInfo<v8::Value>& info)
 	work->promise.Reset(ISOLATE, promise);
 
 	work->link = generic_path(to_string<_char_t>(info[0].As<v8::String>()));
-	if (is_relative(work->link) || is_traversal(work->link)) {
+	if (is_relative(work->link) || is_traversal(work->link) || is_invalid(work->link)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete work;
 		return;
 	}
 
 	work->trgt = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
-	if (is_relative(work->trgt) || is_traversal(work->trgt)) {
+	if (is_relative(work->trgt) || is_traversal(work->trgt) || is_invalid(work->trgt)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
 		delete work;
 		return;

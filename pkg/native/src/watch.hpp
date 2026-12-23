@@ -121,7 +121,7 @@ void watch(const v8::FunctionCallbackInfo<v8::Value>& info)
 	int32_t id = info[0].As<v8::Int32>()->Value();
 
 	std::filesystem::path abst = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
-	if (is_relative(abst) || is_traversal(abst)) {
+	if (is_relative(abst) || is_traversal(abst) || is_invalid(abst)) {
 		info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, false));
 		return;
 	}
