@@ -34,7 +34,7 @@ static void get_git(get_git_work* work, const std::filesystem::path& wd, int32_t
 		std::for_each(list.begin(), list.end(),
 			[&](const std::filesystem::path& path)
 			{
-				_attribute attr = {};
+				_attribute attr;
 				attr.full = path;
 				if (inherit) {
 					attribute(attr);
@@ -102,7 +102,7 @@ static void get_git_async(uv_work_t* req)
 		}
 		git_reference_free(head);
 
-		_git git = {};
+		_git git;
 		unsigned int inherit = 0;
 		if (compare_path(1, generic_path(work->abst.lexically_relative(workdir)), ".git")) {
 			inherit = GIT_INTERNAL;

@@ -172,9 +172,9 @@ void attribute(_attribute& attribute)
 
 				if (handle != INVALID_HANDLE_VALUE) {
 
-					int8_t buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE];
+					int8_t buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE] = {};
 					REPARSE_DATA_BUFFER* reparse_data = (REPARSE_DATA_BUFFER*)buffer;
-					DWORD bytes;
+					DWORD bytes = 0;
 
 					if (DeviceIoControl(handle, FSCTL_GET_REPARSE_POINT, NULL, 0, buffer, sizeof(buffer), &bytes, NULL)) {
 						// シンボリック
@@ -247,7 +247,7 @@ void attribute(_attribute& attribute)
 
 		@autoreleasepool {
 
-			struct stat st;
+			struct stat st = {};
 
 			if (-1 != lstat(attribute.full.c_str(), &st)) {
 
@@ -304,7 +304,7 @@ void attribute(_attribute& attribute)
 					attribute.opt |= OPT_SYSTEM;
 				}
 
-				NSString* cloud;
+				NSString* cloud = nil;
 				if ([url getResourceValue:&cloud forKey:NSURLUbiquitousItemDownloadingStatusKey error:&error]) {
 					if ([cloud isEqualToString:NSURLUbiquitousItemDownloadingStatusNotDownloaded]) {
 						attribute.opt |= OPT_CLOUD;
@@ -314,7 +314,7 @@ void attribute(_attribute& attribute)
 				if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
 					attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
 
-					std::error_code ec = {};
+					std::error_code ec;
 					std::filesystem::path target = std::filesystem::read_symlink(attribute.full, ec);
 					if (!ec) {
 						attribute.link = std::move(target);
@@ -498,7 +498,7 @@ void attribute(const std::filesystem::path& path, std::vector<_attribute>& vecto
 	}
 }
 
-std::vector<_string_t> multi_exte = {};
+std::vector<_string_t> multi_exte;
 
 /*
 tar.gz      → stem: "tar"      exte: ".gz"

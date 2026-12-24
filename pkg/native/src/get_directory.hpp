@@ -47,7 +47,7 @@ static void get_directory(get_directory_work* work, const std::filesystem::path&
 		std::for_each(sort.begin(), sort.end(),
 			[&](const std::filesystem::path& path)
 			{
-				_attribute attr = {};
+				_attribute attr;
 				attr.full = path;
 				attribute(attr);
 

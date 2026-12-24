@@ -16,8 +16,8 @@ void is_elevated(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	#if OS_WIN64
 		HANDLE handle = NULL;
-		TOKEN_ELEVATION elevation;
-		DWORD cb;
+		TOKEN_ELEVATION elevation = {};
+		DWORD cb = 0;
 		if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &handle)) {
 			if (handle != NULL) {
 				if (GetTokenInformation(handle, TokenElevation, &elevation, sizeof(elevation), &cb)) {

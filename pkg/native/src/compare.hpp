@@ -19,10 +19,10 @@ static void compare_async(uv_work_t* req)
 {
 	compare_work* work = static_cast<compare_work*>(req->data);
 
-	_attribute f1 = {};
+	_attribute f1;
 	f1.full = work->abst1;
 	attribute(f1);
-	_attribute f2 = {};
+	_attribute f2;
 	f2.full = work->abst2;
 	attribute(f2);
 

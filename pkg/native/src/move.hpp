@@ -19,7 +19,7 @@ static void move_async(uv_work_t* req)
 	move_work* work = static_cast<move_work*>(req->data);
 
 	{
-		_attribute src = {};
+		_attribute src;
 		src.full = work->src;
 		attribute(src);
 

@@ -32,7 +32,7 @@ static void get_archive_async(uv_work_t* req)
 		work->abst,
 		[&work](struct archive* a, struct archive_entry* entry) -> int
 		{
-			_entry ent = {};
+			_entry ent;
 			populate_entry(ent, entry);
 
 			if (ent.full.empty()) {

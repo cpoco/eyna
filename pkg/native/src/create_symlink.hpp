@@ -19,7 +19,7 @@ static void create_symlink_async(uv_work_t* req)
 {
 	create_symlink_work* work = static_cast<create_symlink_work*>(req->data);
 
-	_attribute link = {};
+	_attribute link;
 	link.full = work->link;
 	attribute(link);
 
@@ -28,7 +28,7 @@ static void create_symlink_async(uv_work_t* req)
 		return;
 	}
 
-	_attribute trgt = {};
+	_attribute trgt;
 	trgt.full = work->trgt;
 	attribute(trgt);
 

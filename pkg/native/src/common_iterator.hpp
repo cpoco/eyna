@@ -49,7 +49,7 @@ int archive_iterator(const std::filesystem::path& path, const archive_iterator_c
 
 	try {
 		while (true) {
-			struct archive_entry* entry;
+			struct archive_entry* entry = nullptr;
 			int next = archive_read_next_header(a.get(), &entry);
 
 			if (next == ARCHIVE_EOF) {

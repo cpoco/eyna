@@ -19,7 +19,7 @@ static void copy_async(uv_work_t* req)
 	copy_work* work = static_cast<copy_work*>(req->data);
 
 	{
-		_attribute src = {};
+		_attribute src;
 		src.full = work->src;
 		attribute(src);
 

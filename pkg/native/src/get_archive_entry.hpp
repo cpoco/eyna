@@ -50,9 +50,9 @@ void get_archive_entry_callback(uv_async_t* handle)
 	v8::Local<v8::Function> push = async->push.Get(ISOLATE);
 
 	std::deque<std::vector<uint8_t>> local;
-	int64_t size;
-	bool done;
-	bool error;
+	int64_t size = 0;
+	bool done = false;
+	bool error = false;
 	{
 		std::lock_guard<std::mutex> lock(async->mtx);
 		local.swap(async->queue);
@@ -117,7 +117,7 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 		async->abst,
 		[&](struct archive* a, struct archive_entry* entry) -> int
 		{
-			_entry ent = {};
+			_entry ent;
 			populate_entry(ent, entry);
 
 			if (ent.full != async->path || ent.file_type != FILE_TYPE::FILE_TYPE_FILE) {
@@ -134,9 +134,9 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 
 			size_t seek = static_cast<size_t>(async->seek);
 
-			const void* buff;
-			size_t size;
-			la_int64_t offset;
+			const void* buff = nullptr;
+			size_t size = 0;
+			la_int64_t offset = 0;
 
 			while (true) {
 				int r = archive_read_data_block(a, &buff, &size, &offset);

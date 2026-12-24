@@ -3,9 +3,9 @@
 
 struct icon_queue_entry
 {
-	uv_work_t*       handle;
-	uv_work_cb       work_cb;
-	uv_after_work_cb after_work_cb;
+	uv_work_t*       handle = nullptr;
+	uv_work_cb       work_cb = nullptr;
+	uv_after_work_cb after_work_cb = nullptr;
 };
 
 static bool                         icon_busy             = false;

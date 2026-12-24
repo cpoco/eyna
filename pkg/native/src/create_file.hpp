@@ -17,7 +17,7 @@ static void create_file_async(uv_work_t* req)
 {
 	create_file_work* work = static_cast<create_file_work*>(req->data);
 
-	_attribute attr = {};
+	_attribute attr;
 	attr.full = work->abst;
 	attribute(attr);
 
