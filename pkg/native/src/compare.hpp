@@ -30,6 +30,11 @@ static void compare_async(uv_work_t* req)
 		work->error = true;
 		return;
 	}
+	std::error_code ec;
+	if (std::filesystem::equivalent(work->abst1, work->abst2, ec) || ec) {
+		work->error = true;
+		return;
+	}
 	if(f1.size == 0 && f2.size == 0) {
 		work->equal = true;
 		return;

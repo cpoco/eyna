@@ -76,6 +76,23 @@ describe("compare", () => {
 			async () => await native.compare(path.join(DIR, "test-not-exist-file"), path.join(DIR, "file1")),
 			(err) => err === ERROR.FAILED,
 		)
+
+		const hardlink = path.join(DIR, "file1_hardlink")
+		await fs.link(path.join(DIR, "file1"), hardlink)
+		await assert.rejects(
+			async () => await native.compare(path.join(DIR, "file1"), hardlink),
+			(err) => err === ERROR.FAILED,
+		)
+
+		const sub = path.join(DIR, "sub")
+		const subLink = path.join(DIR, "sub_link")
+		await native.createDirectory(sub)
+		await native.createFile(path.join(sub, "f"))
+		await native.createSymlink(subLink, sub)
+		await assert.rejects(
+			async () => await native.compare(path.join(sub, "f"), path.join(subLink, "f")),
+			(err) => err === ERROR.FAILED,
+		)
 	})
 
 	it("不正なパスは INVALID_PATH エラーになる", async () => {
