@@ -251,7 +251,12 @@ void attribute(_attribute& attribute)
 
 			if (-1 != lstat(attribute.full.c_str(), &st)) {
 
-				NSURL* url = [NSURL fileURLWithPath:[NSString stringWithCString:attribute.full.c_str() encoding:NSUTF8StringEncoding]];
+				NSString* path = [NSString stringWithCString:attribute.full.c_str() encoding:NSUTF8StringEncoding];
+				if (path == nil) {
+					return;
+				}
+
+				NSURL* url = [NSURL fileURLWithPath:path];
 
 				NSError* error = nil;
 				NSDictionary* dic = [url resourceValuesForKeys:@[
@@ -271,8 +276,10 @@ void attribute(_attribute& attribute)
 				attribute.mtime = st.st_mtimespec.tv_sec * 1000000000 + st.st_mtimespec.tv_nsec;
 
 				NSString* type = [dic objectForKey:NSURLFileResourceTypeKey];
-
-				attribute.mac_attribute = _string_t([type UTF8String]);
+				const char* type_str = type != nil ? [type UTF8String] : nullptr;
+				if (type_str != nullptr) {
+					attribute.mac_attribute = _string_t(type_str);
+				}
 
 				if ([type isEqualToString:NSURLFileResourceTypeSymbolicLink]) {
 					attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
@@ -323,9 +330,13 @@ void attribute(_attribute& attribute)
 						// 	attribute.link = std::filesystem::path(_string_t([[bookmark path] UTF8String]));
 						// }
 						NSData* data = [NSURL bookmarkDataWithContentsOfURL:url error:&error];
-						if (error == nil) {
+						if (data != nil && error == nil) {
 							NSDictionary* d = [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:data];
-							attribute.link = std::filesystem::path(_string_t([[d objectForKey:NSURLPathKey] UTF8String]));
+							NSString* target_path = [d objectForKey:NSURLPathKey];
+							const char* target_str = target_path != nil ? [target_path UTF8String] : nullptr;
+							if (target_str != nullptr) {
+								attribute.link = std::filesystem::path(_string_t(target_str));
+							}
 						}
 					}
 				}

@@ -26,11 +26,19 @@ void open_properties(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	#elif OS_MAC64
 
-		NSPasteboard* pboard = [NSPasteboard pasteboardWithUniqueName];
-		[pboard declareTypes:@[NSPasteboardTypeString] owner:nil];
-		[pboard setString:[NSString stringWithCString:abst.c_str() encoding:NSUTF8StringEncoding] forType:NSPasteboardTypeString];
+		@autoreleasepool {
+			NSString* path = [NSString stringWithCString:abst.c_str() encoding:NSUTF8StringEncoding];
+			if (path == nil) {
+				info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, false));
+				return;
+			}
 
-		NSPerformService(@"Finder/Show Info", pboard);
+			NSPasteboard* pboard = [NSPasteboard pasteboardWithUniqueName];
+			[pboard declareTypes:@[NSPasteboardTypeString] owner:nil];
+			[pboard setString:path forType:NSPasteboardTypeString];
+
+			NSPerformService(@"Finder/Show Info", pboard);
+		} // @autoreleasepool
 
 	#endif
 

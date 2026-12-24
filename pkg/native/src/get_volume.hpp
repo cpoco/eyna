@@ -40,17 +40,24 @@ static void get_volume_async(uv_work_t *req)
 				options:NSVolumeEnumerationSkipHiddenVolumes];
 
 			for (NSURL* url in array) {
+				NSString* path = [url path];
+				const char* path_str = path != nil ? [path UTF8String] : nullptr;
+				if (path_str == nullptr) {
+					continue;
+				}
+
 				NSString* name = nil;
 				[url getResourceValue:&name forKey:NSURLVolumeNameKey error:nil];
 				if (name == nil) {
-					name = [[url path] lastPathComponent];
+					name = [path lastPathComponent];
 				}
+				const char* name_str = name != nil ? [name UTF8String] : nullptr;
 
 				work->volumes.push_back(_volume());
 
 				_volume& v = work->volumes.back();
-				v.name = _string_t([name UTF8String]);
-				v.full = std::filesystem::path(_string_t([[url path] UTF8String]));
+				v.name = name_str != nullptr ? _string_t(name_str) : _string_t();
+				v.full = std::filesystem::path(_string_t(path_str));
 			}
 		} // @autoreleasepool
 	#endif

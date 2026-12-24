@@ -78,10 +78,17 @@ static void copy_async(uv_work_t* req)
 	#elif OS_MAC64
 
 		@autoreleasepool {
+			NSString* src = [NSString stringWithCString:work->src.c_str() encoding:NSUTF8StringEncoding];
+			NSString* dst = [NSString stringWithCString:work->dst.c_str() encoding:NSUTF8StringEncoding];
+			if (src == nil || dst == nil) {
+				work->error = true;
+				return;
+			}
+
 			NSError* error = nil;
 			BOOL ret = [[NSFileManager defaultManager]
-				copyItemAtPath:[NSString stringWithCString:work->src.c_str() encoding:NSUTF8StringEncoding]
-				toPath:[NSString stringWithCString:work->dst.c_str() encoding:NSUTF8StringEncoding]
+				copyItemAtPath:src
+				toPath:dst
 				error:&error];
 
 			if (!ret || error) {
