@@ -5,6 +5,7 @@ import fs from "node:fs/promises"
 import path from "node:path/posix"
 import { describe, it } from "node:test"
 
+import { requireNative } from "@eyna/native/lib/_require.ts"
 import * as native from "@eyna/native/lib/browser.ts"
 
 import { ERROR, readStream, TEST } from "./_util.mts"
@@ -197,6 +198,14 @@ describe("archive (tar)", () => {
 		for (const seek of [-1n, 1n << 63n, 1n << 64n]) {
 			await assert.rejects(
 				async () => await native.getArchiveEntry(TAR, "file.txt", seek),
+				(err) => err === ERROR.INVALID_ARGUMENT,
+			)
+		}
+
+		const raw = requireNative()
+		for (const badStream of [() => {}, class {}]) {
+			await assert.rejects(
+				async () => await raw.getArchiveEntry(badStream as never, TAR, "file.txt", 0n),
 				(err) => err === ERROR.INVALID_ARGUMENT,
 			)
 		}

@@ -99,9 +99,11 @@ void get_archive_entry_callback(uv_async_t* handle)
 		}
 		else {
 			// reader.destroy("failed")
-			v8::Local<v8::Function> destroy = stream->Get(CONTEXT, to_string("destroy")).ToLocalChecked().As<v8::Function>();
-			v8::Local<v8::Value> argv[1] = {to_string(ERROR_FAILED)};
-			destroy->Call(CONTEXT, stream, 1, argv);
+			v8::Local<v8::Value> destroy_val;
+			if (stream->Get(CONTEXT, to_string("destroy")).ToLocal(&destroy_val) && destroy_val->IsFunction()) {
+				v8::Local<v8::Value> argv[1] = {to_string(ERROR_FAILED)};
+				destroy_val.As<v8::Function>()->Call(CONTEXT, stream, 1, argv);
+			}
 		}
 
 		uv_close((uv_handle_t*)&async->handle, get_archive_entry_close);
@@ -237,22 +239,59 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 	v8::Local<v8::Object> options = v8::Object::New(ISOLATE);
 	options->Set(CONTEXT, to_string("read"), func);
 
+	v8::TryCatch try_catch(ISOLATE);
+
 	// const reader: stream.Readable = new stream.Readable(options)
 	constexpr int argc = 1;
 	v8::Local<v8::Value> argv[argc] = {options};
-	v8::Local<v8::Object> reader = readable->NewInstance(CONTEXT, argc, argv).ToLocalChecked();
+	v8::Local<v8::Object> reader;
+	if (!readable->NewInstance(CONTEXT, argc, argv).ToLocal(&reader)) {
+		try_catch.Reset();
+		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+		delete async;
+		return;
+	}
 
 	// const push = reader.push
-	v8::Local<v8::Function> push = reader->Get(CONTEXT, to_string("push")).ToLocalChecked().As<v8::Function>();
+	v8::Local<v8::Value> push_val;
+	if (!reader->Get(CONTEXT, to_string("push")).ToLocal(&push_val) || !push_val->IsFunction()) {
+		try_catch.Reset();
+		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+		delete async;
+		return;
+	}
+	v8::Local<v8::Function> push = push_val.As<v8::Function>();
 
 	// reader.pause()
-	v8::Local<v8::Function> pause = reader->Get(CONTEXT, to_string("pause")).ToLocalChecked().As<v8::Function>();
-	pause->Call(CONTEXT, reader, 0, nullptr);
+	v8::Local<v8::Value> pause_val;
+	if (!reader->Get(CONTEXT, to_string("pause")).ToLocal(&pause_val) || !pause_val->IsFunction()) {
+		try_catch.Reset();
+		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+		delete async;
+		return;
+	}
+	if (pause_val.As<v8::Function>()->Call(CONTEXT, reader, 0, nullptr).IsEmpty()) {
+		try_catch.Reset();
+		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+		delete async;
+		return;
+	}
 
 	// reader.on("error", () => {})
-	v8::Local<v8::Function> on = reader->Get(CONTEXT, to_string("on")).ToLocalChecked().As<v8::Function>();
+	v8::Local<v8::Value> on_val;
+	if (!reader->Get(CONTEXT, to_string("on")).ToLocal(&on_val) || !on_val->IsFunction()) {
+		try_catch.Reset();
+		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+		delete async;
+		return;
+	}
 	v8::Local<v8::Value> on_argv[2] = {to_string("error"), func};
-	on->Call(CONTEXT, reader, 2, on_argv);
+	if (on_val.As<v8::Function>()->Call(CONTEXT, reader, 2, on_argv).IsEmpty()) {
+		try_catch.Reset();
+		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+		delete async;
+		return;
+	}
 
 	async->reader.Reset(ISOLATE, reader);
 	async->push.Reset(ISOLATE, push);

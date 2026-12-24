@@ -98,8 +98,8 @@ export function openProperties(abstract: string): boolean {
 	return native.openProperties(abstract)
 }
 
-export function setExte(extensions: string[]): void {
-	return native.setExte(extensions)
+export function setExte(...extensions: string[]): void {
+	return native.setExte(...extensions)
 }
 
 export function setTime(abstract: string, ctime: bigint, mtime: bigint): Promise<void> {

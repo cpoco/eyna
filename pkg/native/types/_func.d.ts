@@ -54,5 +54,5 @@ declare namespace Native {
 	function openProperties(abstract: string): boolean
 
 	// config
-	function setExte(extensions: string[]): void
+	function setExte(...extensions: string[]): void
 }

@@ -10,7 +10,7 @@ import root from "@/browser/Root"
 
 log(Color.blue, "versions", process.versions)
 
-Native.setExte(Conf.MULTI_EXTE)
+Native.setExte(...Conf.MULTI_EXTE)
 
 SysConfig.load(
 	Path.app("config", "sys.json"),
