@@ -114,131 +114,137 @@ void attribute(_attribute& attribute)
 
 		WIN32_FILE_ATTRIBUTE_DATA info = {};
 
-		if (0 != GetFileAttributesExW(attribute.full.c_str(), GetFileExInfoStandard, &info)) {
+		if (0 == GetFileAttributesExW(attribute.full.c_str(), GetFileExInfoStandard, &info)) {
+			return;
+		}
 
-			attribute.size = (int64_t)info.nFileSizeHigh << 32 | info.nFileSizeLow;
+		attribute.size = (int64_t)info.nFileSizeHigh << 32 | info.nFileSizeLow;
 
-			int64_t ctime = (int64_t)info.ftCreationTime.dwHighDateTime << 32 | info.ftCreationTime.dwLowDateTime;
-			if (ctime != 0) {
-				ctime -= 116444736000000000; // 1601/01/01 to 1970/01/01 in 100-nanosecond intervals
+		int64_t ctime = (int64_t)info.ftCreationTime.dwHighDateTime << 32 | info.ftCreationTime.dwLowDateTime;
+		if (ctime != 0) {
+			ctime -= 116444736000000000; // 1601/01/01 to 1970/01/01 in 100-nanosecond intervals
+		}
+		attribute.ctime = ctime * 100;
+
+		int64_t mtime = (int64_t)info.ftLastWriteTime.dwHighDateTime << 32 | info.ftLastWriteTime.dwLowDateTime;
+		if (mtime != 0) {
+			mtime -= 116444736000000000; // 1601/01/01 to 1970/01/01 in 100-nanosecond intervals
+		}
+		attribute.mtime = mtime * 100;
+
+		attribute.win_attribute = info.dwFileAttributes;
+
+		if (attribute.win_attribute & FILE_ATTRIBUTE_DEVICE) {
+			attribute.file_type = FILE_TYPE::FILE_TYPE_NONE;
+		}
+		else if (attribute.win_attribute & FILE_ATTRIBUTE_REPARSE_POINT) {
+			attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
+		}
+		else if (attribute.win_attribute & FILE_ATTRIBUTE_DIRECTORY) {
+			attribute.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY;
+		}
+		else {
+			attribute.file_type = FILE_TYPE::FILE_TYPE_FILE;
+		}
+
+		if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_READONLY)) {
+			attribute.opt |= OPT_READONLY;
+		}
+		if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_HIDDEN)) {
+			attribute.opt |= OPT_HIDDEN;
+		}
+		if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_SYSTEM)) {
+			attribute.opt |= OPT_SYSTEM;
+		}
+		if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)) {
+			attribute.opt |= OPT_CLOUD;
+		}
+
+		if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
+
+			HANDLE handle = CreateFileW(
+				attribute.full.c_str(),
+				0,
+				0,
+				NULL,
+				OPEN_EXISTING,
+				FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+				NULL
+			);
+
+			if (handle == INVALID_HANDLE_VALUE) {
+				return;
 			}
-			attribute.ctime = ctime * 100;
 
-			int64_t mtime = (int64_t)info.ftLastWriteTime.dwHighDateTime << 32 | info.ftLastWriteTime.dwLowDateTime;
-			if (mtime != 0) {
-				mtime -= 116444736000000000; // 1601/01/01 to 1970/01/01 in 100-nanosecond intervals
-			}
-			attribute.mtime = mtime * 100;
+			int8_t buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE] = {};
+			REPARSE_DATA_BUFFER* reparse_data = (REPARSE_DATA_BUFFER*)buffer;
+			DWORD bytes = 0;
 
-			attribute.win_attribute = info.dwFileAttributes;
-
-			if (attribute.win_attribute & FILE_ATTRIBUTE_DEVICE) {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_NONE;
-			}
-			else if (attribute.win_attribute & FILE_ATTRIBUTE_REPARSE_POINT) {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
-			}
-			else if (attribute.win_attribute & FILE_ATTRIBUTE_DIRECTORY) {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY;
-			}
-			else {
-				attribute.file_type = FILE_TYPE::FILE_TYPE_FILE;
+			if (!DeviceIoControl(handle, FSCTL_GET_REPARSE_POINT, NULL, 0, buffer, sizeof(buffer), &bytes, NULL)) {
+				CloseHandle(handle);
+				return;
 			}
 
-			if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_READONLY)) {
-				attribute.opt |= OPT_READONLY;
-			}
-			if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_HIDDEN)) {
-				attribute.opt |= OPT_HIDDEN;
-			}
-			if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_SYSTEM)) {
-				attribute.opt |= OPT_SYSTEM;
-			}
-			if (0 != (attribute.win_attribute & FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)) {
-				attribute.opt |= OPT_CLOUD;
-			}
+			// シンボリック
+			if (reparse_data->ReparseTag == IO_REPARSE_TAG_SYMLINK) {
+				_string_t str(
+					reparse_data->SymbolicLinkReparseBuffer.PathBuffer + (reparse_data->SymbolicLinkReparseBuffer.SubstituteNameOffset / sizeof(_char_t)),
+					reparse_data->SymbolicLinkReparseBuffer.SubstituteNameLength / sizeof(_char_t));
 
-			if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
+				std::replace(str.begin(), str.end(), L'\\', L'/');
 
-				HANDLE handle = CreateFileW(
-					attribute.full.c_str(),
-					0,
-					0,
-					NULL,
-					OPEN_EXISTING,
-					FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
-					NULL
-				);
-
-				if (handle != INVALID_HANDLE_VALUE) {
-
-					int8_t buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE] = {};
-					REPARSE_DATA_BUFFER* reparse_data = (REPARSE_DATA_BUFFER*)buffer;
-					DWORD bytes = 0;
-
-					if (DeviceIoControl(handle, FSCTL_GET_REPARSE_POINT, NULL, 0, buffer, sizeof(buffer), &bytes, NULL)) {
-						// シンボリック
-						if (reparse_data->ReparseTag == IO_REPARSE_TAG_SYMLINK) {
-							_string_t str(
-								reparse_data->SymbolicLinkReparseBuffer.PathBuffer + (reparse_data->SymbolicLinkReparseBuffer.SubstituteNameOffset / sizeof(_char_t)),
-								reparse_data->SymbolicLinkReparseBuffer.SubstituteNameLength / sizeof(_char_t));
-
-							std::replace(str.begin(), str.end(), L'\\', L'/');
-
-							if (std::regex_search(str, std::wregex(L"^/\\?\\?/[a-z]:($|/)", std::regex::flag_type::icase))) {
-								str.erase(0, 4);
-							}
-							else if (std::regex_search(str, std::wregex(L"^/\\?\\?/unc/", std::regex::flag_type::icase))) {
-								str.erase(1, 6);
-							}
-
-							attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
-							attribute.link = std::filesystem::path(str);
-						}
-						// ジャンクション
-						else if (reparse_data->ReparseTag == IO_REPARSE_TAG_MOUNT_POINT) {
-							_string_t str(
-								reparse_data->MountPointReparseBuffer.PathBuffer + (reparse_data->MountPointReparseBuffer.SubstituteNameOffset / sizeof(_char_t)),
-								reparse_data->MountPointReparseBuffer.SubstituteNameLength / sizeof(_char_t));
-
-							std::replace(str.begin(), str.end(), L'\\', L'/');
-
-							if (std::regex_search(str, std::wregex(L"^/\\?\\?/[a-z]:($|/)", std::regex::flag_type::icase))) {
-								str.erase(0, 4);
-							}
-							else {
-								str = L"";
-							}
-
-							attribute.link_type = LINK_TYPE::LINK_TYPE_JUNCTION;
-							attribute.link = std::filesystem::path(str);
-						}
-					}
-
-					CloseHandle(handle);
+				if (std::regex_search(str, std::wregex(L"^/\\?\\?/[a-z]:($|/)", std::regex::flag_type::icase))) {
+					str.erase(0, 4);
 				}
+				else if (std::regex_search(str, std::wregex(L"^/\\?\\?/unc/", std::regex::flag_type::icase))) {
+					str.erase(1, 6);
+				}
+
+				attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
+				attribute.link = std::filesystem::path(str);
 			}
-			else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
+			// ジャンクション
+			else if (reparse_data->ReparseTag == IO_REPARSE_TAG_MOUNT_POINT) {
+				_string_t str(
+					reparse_data->MountPointReparseBuffer.PathBuffer + (reparse_data->MountPointReparseBuffer.SubstituteNameOffset / sizeof(_char_t)),
+					reparse_data->MountPointReparseBuffer.SubstituteNameLength / sizeof(_char_t));
 
-				if (std::regex_match(attribute.full.extension().c_str(), std::wregex(L"^\\.lnk$", std::regex::flag_type::icase))) {
+				std::replace(str.begin(), str.end(), L'\\', L'/');
 
-					com_scope _com;
+				if (std::regex_search(str, std::wregex(L"^/\\?\\?/[a-z]:($|/)", std::regex::flag_type::icase))) {
+					str.erase(0, 4);
+				}
+				else {
+					str = L"";
+				}
 
-					Microsoft::WRL::ComPtr<IShellLinkW> shell;
-					Microsoft::WRL::ComPtr<IPersistFile> file;
-					_char_t out[MAX_PATH] = {};
+				attribute.link_type = LINK_TYPE::LINK_TYPE_JUNCTION;
+				attribute.link = std::filesystem::path(str);
+			}
 
-					if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shell)))
-						&& SUCCEEDED(shell.As(&file))
-						&& SUCCEEDED(file->Load(attribute.full.c_str(), STGM_READ))
-						&& SUCCEEDED(shell->GetPath(out, MAX_PATH, NULL, SLGP_RAWPATH)))
-					{
-						int len = wcslen(out);
-						if (0 < len) {
-							attribute.link_type = LINK_TYPE::LINK_TYPE_SHORTCUT;
-							attribute.link = generic_path(_string_t(out, len));
-						}
-					}
+			CloseHandle(handle);
+		}
+		else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
+
+			if (!std::regex_match(attribute.full.extension().c_str(), std::wregex(L"^\\.lnk$", std::regex::flag_type::icase))) {
+				return;
+			}
+
+			com_scope _com;
+
+			Microsoft::WRL::ComPtr<IShellLinkW> shell;
+			Microsoft::WRL::ComPtr<IPersistFile> file;
+			_char_t out[MAX_PATH] = {};
+
+			if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shell)))
+				&& SUCCEEDED(shell.As(&file))
+				&& SUCCEEDED(file->Load(attribute.full.c_str(), STGM_READ))
+				&& SUCCEEDED(shell->GetPath(out, MAX_PATH, NULL, SLGP_RAWPATH)))
+			{
+				int len = wcslen(out);
+				if (0 < len) {
+					attribute.link_type = LINK_TYPE::LINK_TYPE_SHORTCUT;
+					attribute.link = generic_path(_string_t(out, len));
 				}
 			}
 		}
@@ -249,96 +255,101 @@ void attribute(_attribute& attribute)
 
 			struct stat st = {};
 
-			if (-1 != lstat(attribute.full.c_str(), &st)) {
+			if (-1 == lstat(attribute.full.c_str(), &st)) {
+				return;
+			}
 
-				NSString* path = [NSString stringWithCString:attribute.full.c_str() encoding:NSUTF8StringEncoding];
-				if (path == nil) {
+			NSString* path = [NSString stringWithCString:attribute.full.c_str() encoding:NSUTF8StringEncoding];
+			if (path == nil) {
+				return;
+			}
+
+			NSURL* url = [NSURL fileURLWithPath:path];
+
+			NSError* error = nil;
+			NSDictionary* dic = [url resourceValuesForKeys:@[
+				NSURLFileResourceTypeKey,
+				NSURLIsAliasFileKey,
+				NSURLIsUserImmutableKey,
+				NSURLIsHiddenKey,
+				NSURLIsSystemImmutableKey
+			] error:&error];
+
+			if (error != nil) {
+				return;
+			}
+
+			attribute.size = st.st_size;
+			attribute.ctime = st.st_birthtimespec.tv_sec * 1000000000 + st.st_birthtimespec.tv_nsec;
+			attribute.mtime = st.st_mtimespec.tv_sec * 1000000000 + st.st_mtimespec.tv_nsec;
+
+			NSString* type = [dic objectForKey:NSURLFileResourceTypeKey];
+			const char* type_str = type != nil ? [type UTF8String] : nullptr;
+			if (type_str != nullptr) {
+				attribute.mac_attribute = _string_t(type_str);
+			}
+
+			if ([type isEqualToString:NSURLFileResourceTypeSymbolicLink]) {
+				attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
+			}
+			else if ([type isEqualToString:NSURLFileResourceTypeDirectory]) {
+				attribute.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY;
+			}
+			else if ([type isEqualToString:NSURLFileResourceTypeRegular]) {
+				attribute.file_type = FILE_TYPE::FILE_TYPE_FILE;
+			}
+			else {
+				attribute.file_type = FILE_TYPE::FILE_TYPE_SPECIAL;
+			}
+
+			if ([[dic objectForKey:NSURLIsUserImmutableKey] boolValue]) {
+				attribute.opt |= OPT_READONLY;
+			}
+			if ([[dic objectForKey:NSURLIsHiddenKey] boolValue]) {
+				attribute.opt |= OPT_HIDDEN;
+			}
+			if ([[dic objectForKey:NSURLIsSystemImmutableKey] boolValue]) {
+				attribute.opt |= OPT_SYSTEM;
+			}
+
+			NSString* cloud = nil;
+			if ([url getResourceValue:&cloud forKey:NSURLUbiquitousItemDownloadingStatusKey error:&error]) {
+				if ([cloud isEqualToString:NSURLUbiquitousItemDownloadingStatusNotDownloaded]) {
+					attribute.opt |= OPT_CLOUD;
+				}
+			}
+
+			if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
+				attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
+
+				std::error_code ec;
+				std::filesystem::path target = std::filesystem::read_symlink(attribute.full, ec);
+				if (!ec) {
+					attribute.link = std::move(target);
+				}
+			}
+			else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
+				if (![[dic objectForKey:NSURLIsAliasFileKey] boolValue]) {
 					return;
 				}
 
-				NSURL* url = [NSURL fileURLWithPath:path];
+				attribute.link_type = LINK_TYPE::LINK_TYPE_BOOKMARK;
 
-				NSError* error = nil;
-				NSDictionary* dic = [url resourceValuesForKeys:@[
-					NSURLFileResourceTypeKey,
-					NSURLIsAliasFileKey,
-					NSURLIsUserImmutableKey,
-					NSURLIsHiddenKey,
-					NSURLIsSystemImmutableKey
-				] error:&error];
-
-				if (error != nil) {
+				// int options = NSURLBookmarkResolutionWithoutUI | NSURLBookmarkResolutionWithoutMounting; // マウントボリューム先の場合は自動接続を行わない
+				// NSURL* bookmark = [NSURL URLByResolvingAliasFileAtURL:url options:options error:&error];
+				// if (error == nil) {
+				// 	attribute.link = std::filesystem::path(_string_t([[bookmark path] UTF8String]));
+				// }
+				NSData* data = [NSURL bookmarkDataWithContentsOfURL:url error:&error];
+				if (data == nil || error != nil) {
 					return;
 				}
 
-				attribute.size = st.st_size;
-				attribute.ctime = st.st_birthtimespec.tv_sec * 1000000000 + st.st_birthtimespec.tv_nsec;
-				attribute.mtime = st.st_mtimespec.tv_sec * 1000000000 + st.st_mtimespec.tv_nsec;
-
-				NSString* type = [dic objectForKey:NSURLFileResourceTypeKey];
-				const char* type_str = type != nil ? [type UTF8String] : nullptr;
-				if (type_str != nullptr) {
-					attribute.mac_attribute = _string_t(type_str);
-				}
-
-				if ([type isEqualToString:NSURLFileResourceTypeSymbolicLink]) {
-					attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
-				}
-				else if ([type isEqualToString:NSURLFileResourceTypeDirectory]) {
-					attribute.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY;
-				}
-				else if ([type isEqualToString:NSURLFileResourceTypeRegular]) {
-					attribute.file_type = FILE_TYPE::FILE_TYPE_FILE;
-				}
-				else {
-					attribute.file_type = FILE_TYPE::FILE_TYPE_SPECIAL;
-				}
-
-				if ([[dic objectForKey:NSURLIsUserImmutableKey] boolValue]) {
-					attribute.opt |= OPT_READONLY;
-				}
-				if ([[dic objectForKey:NSURLIsHiddenKey] boolValue]) {
-					attribute.opt |= OPT_HIDDEN;
-				}
-				if ([[dic objectForKey:NSURLIsSystemImmutableKey] boolValue]) {
-					attribute.opt |= OPT_SYSTEM;
-				}
-
-				NSString* cloud = nil;
-				if ([url getResourceValue:&cloud forKey:NSURLUbiquitousItemDownloadingStatusKey error:&error]) {
-					if ([cloud isEqualToString:NSURLUbiquitousItemDownloadingStatusNotDownloaded]) {
-						attribute.opt |= OPT_CLOUD;
-					}
-				}
-
-				if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
-					attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
-
-					std::error_code ec;
-					std::filesystem::path target = std::filesystem::read_symlink(attribute.full, ec);
-					if (!ec) {
-						attribute.link = std::move(target);
-					}
-				}
-				else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
-					if ([[dic objectForKey:NSURLIsAliasFileKey] boolValue]) {
-						attribute.link_type = LINK_TYPE::LINK_TYPE_BOOKMARK;
-
-						// int options = NSURLBookmarkResolutionWithoutUI | NSURLBookmarkResolutionWithoutMounting; // マウントボリューム先の場合は自動接続を行わない
-						// NSURL* bookmark = [NSURL URLByResolvingAliasFileAtURL:url options:options error:&error];
-						// if (error == nil) {
-						// 	attribute.link = std::filesystem::path(_string_t([[bookmark path] UTF8String]));
-						// }
-						NSData* data = [NSURL bookmarkDataWithContentsOfURL:url error:&error];
-						if (data != nil && error == nil) {
-							NSDictionary* d = [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:data];
-							NSString* target_path = [d objectForKey:NSURLPathKey];
-							const char* target_str = target_path != nil ? [target_path UTF8String] : nullptr;
-							if (target_str != nullptr) {
-								attribute.link = std::filesystem::path(_string_t(target_str));
-							}
-						}
-					}
+				NSDictionary* d = [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:data];
+				NSString* target_path = [d objectForKey:NSURLPathKey];
+				const char* target_str = target_path != nil ? [target_path UTF8String] : nullptr;
+				if (target_str != nullptr) {
+					attribute.link = std::filesystem::path(_string_t(target_str));
 				}
 			}
 		} // @autoreleasepool

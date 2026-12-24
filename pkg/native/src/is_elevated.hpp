@@ -18,13 +18,11 @@ void is_elevated(const v8::FunctionCallbackInfo<v8::Value>& info)
 		HANDLE handle = NULL;
 		TOKEN_ELEVATION elevation = {};
 		DWORD cb = 0;
-		if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &handle)) {
-			if (handle != NULL) {
-				if (GetTokenInformation(handle, TokenElevation, &elevation, sizeof(elevation), &cb)) {
-					elevated = elevation.TokenIsElevated;
-				}
-				CloseHandle(handle);
+		if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &handle) && handle != NULL) {
+			if (GetTokenInformation(handle, TokenElevation, &elevation, sizeof(elevation), &cb)) {
+				elevated = elevation.TokenIsElevated;
 			}
+			CloseHandle(handle);
 		}
 	#elif OS_MAC64
 		elevated = geteuid() == 0;

@@ -21,13 +21,13 @@ static void create_file_async(uv_work_t* req)
 	attr.full = work->abst;
 	attribute(attr);
 
-	if (attr.file_type == FILE_TYPE::FILE_TYPE_NONE) {
-		std::ofstream f(work->abst);
-		if (!f) {
-			work->error = true;
-		}
+	if (attr.file_type != FILE_TYPE::FILE_TYPE_NONE) {
+		work->error = true;
+		return;
 	}
-	else {
+
+	std::ofstream f(work->abst);
+	if (!f) {
 		work->error = true;
 	}
 }

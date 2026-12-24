@@ -93,41 +93,52 @@ static void get_icon_type_async(uv_work_t* req)
 			}
 			else {
 				NSString* exte = [NSString stringWithCString:work->exte.c_str() encoding:NSUTF8StringEncoding];
-				if (exte != nil) {
-					src = [[NSWorkspace sharedWorkspace] iconForFileType:exte];
+				if (exte == nil) {
+					return;
 				}
+				src = [[NSWorkspace sharedWorkspace] iconForFileType:exte];
 			}
 
-			if (src != nil) {
-				NSBitmapImageRep* rep = [[NSBitmapImageRep alloc]
-					initWithBitmapDataPlanes:NULL
-					pixelsWide:32
-					pixelsHigh:32
-					bitsPerSample:8
-					samplesPerPixel:4
-					hasAlpha:YES
-					isPlanar:NO
-					colorSpaceName:NSCalibratedRGBColorSpace
-					bytesPerRow:0
-					bitsPerPixel:0];
-				if (rep != nil) {
-					NSGraphicsContext* ctx = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
-					if (ctx != nil) {
-						[NSGraphicsContext saveGraphicsState];
-						[NSGraphicsContext setCurrentContext:ctx];
-						[src drawInRect:NSMakeRect(0, 0, 32, 32) fromRect:NSZeroRect operation:NSCompositingOperationCopy fraction:1.0];
-						[NSGraphicsContext restoreGraphicsState];
-
-						NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-						if (png != nil && png.length > 0 && [png bytes] != nullptr) {
-							work->size = png.length;
-							work->data = new char[work->size];
-							memcpy(work->data, [png bytes], work->size);
-						}
-					}
-					[rep release];
-				}
+			if (src == nil) {
+				return;
 			}
+
+			NSBitmapImageRep* rep = [[NSBitmapImageRep alloc]
+				initWithBitmapDataPlanes:NULL
+				pixelsWide:32
+				pixelsHigh:32
+				bitsPerSample:8
+				samplesPerPixel:4
+				hasAlpha:YES
+				isPlanar:NO
+				colorSpaceName:NSCalibratedRGBColorSpace
+				bytesPerRow:0
+				bitsPerPixel:0];
+			if (rep == nil) {
+				return;
+			}
+
+			NSGraphicsContext* ctx = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+			if (ctx == nil) {
+				[rep release];
+				return;
+			}
+
+			[NSGraphicsContext saveGraphicsState];
+			[NSGraphicsContext setCurrentContext:ctx];
+			[src drawInRect:NSMakeRect(0, 0, 32, 32) fromRect:NSZeroRect operation:NSCompositingOperationCopy fraction:1.0];
+			[NSGraphicsContext restoreGraphicsState];
+
+			NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+			[rep release];
+
+			if (png == nil || png.length == 0 || [png bytes] == nullptr) {
+				return;
+			}
+
+			work->size = png.length;
+			work->data = new char[work->size];
+			memcpy(work->data, [png bytes], work->size);
 		} // @autoreleasepool
 
 	#endif

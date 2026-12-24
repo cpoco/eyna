@@ -79,43 +79,47 @@ static void get_git_async(uv_work_t* req)
 		}
 	}
 
-	if (repo && index && !workdir.empty()) {
-		work->wdir = workdir;
-
-		git_reference* head = nullptr;
-		const int head_result = git_repository_head(&head, repo);
-		if (head_result == 0) {
-			const char* branch = git_reference_name(head);
-			if (branch) {
-				work->brch = std::basic_string<char>(branch);
-			}
-		}
-		else if (head_result == GIT_EUNBORNBRANCH) {
-			git_reference* symbolic = nullptr;
-			if (!git_reference_lookup(&symbolic, repo, "HEAD")) {
-				const char* target = git_reference_symbolic_target(symbolic);
-				if (target) {
-					work->brch = std::basic_string<char>(target);
-				}
-			}
-			git_reference_free(symbolic);
-		}
-		git_reference_free(head);
-
-		_git git;
-		unsigned int inherit = 0;
-		if (compare_path(1, generic_path(work->abst.lexically_relative(workdir)), ".git")) {
-			inherit = GIT_INTERNAL;
-		}
-		else {
-			git.repo = repo;
-			git.index = index;
-			git.workdir = workdir;
-			git_load_status(git, work->abst);
-		}
-
-		get_git(work, work->abst, 0, git.repo ? &git : nullptr, inherit);
+	if (!repo || !index || workdir.empty()) {
+		git_index_free(index);
+		git_repository_free(repo);
+		return;
 	}
+
+	work->wdir = workdir;
+
+	git_reference* head = nullptr;
+	const int head_result = git_repository_head(&head, repo);
+	if (head_result == 0) {
+		const char* branch = git_reference_name(head);
+		if (branch) {
+			work->brch = std::basic_string<char>(branch);
+		}
+	}
+	else if (head_result == GIT_EUNBORNBRANCH) {
+		git_reference* symbolic = nullptr;
+		if (!git_reference_lookup(&symbolic, repo, "HEAD")) {
+			const char* target = git_reference_symbolic_target(symbolic);
+			if (target) {
+				work->brch = std::basic_string<char>(target);
+			}
+		}
+		git_reference_free(symbolic);
+	}
+	git_reference_free(head);
+
+	_git git;
+	unsigned int inherit = 0;
+	if (compare_path(1, generic_path(work->abst.lexically_relative(workdir)), ".git")) {
+		inherit = GIT_INTERNAL;
+	}
+	else {
+		git.repo = repo;
+		git.index = index;
+		git.workdir = workdir;
+		git_load_status(git, work->abst);
+	}
+
+	get_git(work, work->abst, 0, git.repo ? &git : nullptr, inherit);
 
 	git_index_free(index);
 	git_repository_free(repo);
