@@ -10,6 +10,7 @@ struct get_archive_entry_async
 
 	v8::Global<v8::Promise::Resolver> promise;
 	bool resolved;
+	bool aborted;
 	v8::Global<v8::Object> reader; // stream.Readable
 	v8::Global<v8::Function> push; // reader.push
 
@@ -79,34 +80,56 @@ void get_archive_entry_callback(uv_async_t* handle)
 		}
 	}
 
-	for (std::vector<uint8_t>& block : local) {
-		v8::Local<v8::Object> chunk = node::Buffer::Copy(
-			ISOLATE,
-			reinterpret_cast<char*>(block.data()),
-			block.size()
-		).ToLocalChecked();
+	v8::TryCatch try_catch(ISOLATE);
 
-		// reader.push(chunk)
-		v8::Local<v8::Value> argv[1] = {chunk};
-		push->Call(CONTEXT, stream, 1, argv);
+	if (!async->aborted) {
+		for (std::vector<uint8_t>& block : local) {
+			v8::Local<v8::Object> chunk;
+			if (!node::Buffer::Copy(
+				ISOLATE,
+				reinterpret_cast<char*>(block.data()),
+				block.size()
+			).ToLocal(&chunk))
+			{
+				async->aborted = true;
+				break;
+			}
+
+			// reader.push(chunk)
+			v8::Local<v8::Value> argv[1] = {chunk};
+			if (push->Call(CONTEXT, stream, 1, argv).IsEmpty()) {
+				async->aborted = true;
+				break;
+			}
+		}
 	}
 
 	if (done) {
-		if (!error) {
-			// reader.push(null)
-			v8::Local<v8::Value> argv[1] = {v8::Null(ISOLATE)};
-			push->Call(CONTEXT, stream, 1, argv);
-		}
-		else {
-			// reader.destroy("failed")
-			v8::Local<v8::Value> destroy_val;
-			if (stream->Get(CONTEXT, to_string("destroy")).ToLocal(&destroy_val) && destroy_val->IsFunction()) {
-				v8::Local<v8::Value> argv[1] = {to_string(ERROR_FAILED)};
-				destroy_val.As<v8::Function>()->Call(CONTEXT, stream, 1, argv);
+		if (!async->aborted) {
+			if (!error) {
+				// reader.push(null)
+				v8::Local<v8::Value> argv[1] = {v8::Null(ISOLATE)};
+				if (push->Call(CONTEXT, stream, 1, argv).IsEmpty()) {
+					async->aborted = true;
+				}
+			}
+			else {
+				// reader.destroy("failed")
+				v8::Local<v8::Value> destroy_val;
+				if (stream->Get(CONTEXT, to_string("destroy")).ToLocal(&destroy_val) && destroy_val->IsFunction()) {
+					v8::Local<v8::Value> argv[1] = {to_string(ERROR_FAILED)};
+					if (destroy_val.As<v8::Function>()->Call(CONTEXT, stream, 1, argv).IsEmpty()) {
+						async->aborted = true;
+					}
+				}
 			}
 		}
 
 		uv_close((uv_handle_t*)&async->handle, get_archive_entry_close);
+	}
+
+	if (try_catch.HasCaught()) {
+		node::FatalException(ISOLATE, try_catch);
 	}
 }
 
@@ -205,6 +228,7 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	async->promise.Reset(ISOLATE, promise);
 	async->resolved = false;
+	async->aborted = false;
 
 	async->abst = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
 	if (is_relative(async->abst) || is_traversal(async->abst) || is_invalid(async->abst)) {

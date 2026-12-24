@@ -210,4 +210,35 @@ describe("archive (tar)", () => {
 			)
 		}
 	})
+
+	it("reader.push が例外を送出してもクラッシュせず uncaughtException として通知される", async () => {
+		const raw = requireNative()
+		const boom = new Error("push failed")
+		let pushCalls = 0
+
+		class ThrowingStream {
+			pause() {}
+			on() {}
+			push() {
+				pushCalls++
+				throw boom
+			}
+		}
+
+		const prev = process.listeners("uncaughtException")
+		process.removeAllListeners("uncaughtException")
+		try {
+			const caught = await new Promise<unknown>((resolve, reject) => {
+				process.once("uncaughtException", resolve)
+				raw.getArchiveEntry(ThrowingStream as never, TAR, "file.txt", 0n).catch(reject)
+			})
+			assert.equal(caught, boom)
+			assert.equal(pushCalls, 1)
+		}
+		finally {
+			for (const listener of prev) {
+				process.on("uncaughtException", listener)
+			}
+		}
+	})
 })
