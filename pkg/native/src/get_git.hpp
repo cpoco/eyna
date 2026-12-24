@@ -74,7 +74,7 @@ static void get_git_async(uv_work_t* req)
 	if (!ec && work->abst == generic_path(canonical) && !git_repository_open_ext(&repo, U8(work->abst), 0, nullptr)) {
 		const char* path = git_repository_workdir(repo);
 		if (path) {
-			workdir = generic_path(path);
+			workdir = generic_path(std::u8string_view(reinterpret_cast<const char8_t*>(path)));
 			git_repository_index(&index, repo);
 		}
 	}
