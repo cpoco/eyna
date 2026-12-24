@@ -87,7 +87,7 @@ describe("link", () => {
 		assert.equal(l2[0].stem, "lr_self_0")
 		assert.equal(l2[0].exte, "")
 		assert.equal(l2[0].link_type, 1)
-		assert.equal(l1[0].link, ".")
+		assert.equal(l2[0].link, ".")
 
 		assert.deepEqual(l1[1], l2[1])
 	})
@@ -129,7 +129,7 @@ describe("link", () => {
 		assert.equal(l2[0].stem, "lr_self_3")
 		assert.equal(l2[0].exte, "")
 		assert.equal(l2[0].link_type, 1)
-		assert.equal(l1[0].link, "../LINK")
+		assert.equal(l2[0].link, "../LINK")
 
 		assert.deepEqual(l1[1], l2[1])
 	})
