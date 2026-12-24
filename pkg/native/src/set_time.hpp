@@ -83,7 +83,7 @@ static void set_time_async(uv_work_t* req)
 			to_timespec(work->mtime),
 		};
 
-		if (setattrlist(work->abst.c_str(), &attr_list, times, sizeof(times), FSOPT_NOFOLLOW) != 0) {
+		if (::setattrlist(work->abst.c_str(), &attr_list, times, sizeof(times), FSOPT_NOFOLLOW) != 0) {
 			work->error = true;
 		}
 

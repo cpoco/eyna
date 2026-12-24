@@ -25,7 +25,7 @@ void is_elevated(const v8::FunctionCallbackInfo<v8::Value>& info)
 			CloseHandle(handle);
 		}
 	#elif OS_MAC64
-		elevated = geteuid() == 0;
+		elevated = ::geteuid() == 0;
 	#endif
 
 	info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, elevated));

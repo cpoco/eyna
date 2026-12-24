@@ -255,7 +255,7 @@ void attribute(_attribute& attribute)
 
 			struct stat st = {};
 
-			if (-1 == lstat(attribute.full.c_str(), &st)) {
+			if (-1 == ::lstat(attribute.full.c_str(), &st)) {
 				return;
 			}
 
