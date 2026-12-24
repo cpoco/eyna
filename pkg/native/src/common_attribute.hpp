@@ -470,7 +470,7 @@ void attribute(const std::filesystem::path& path, std::vector<_attribute>& vecto
 	vector.push_back({});
 
 	for (_attribute& a : vector) {
-		if (!a.full.empty() && a.full == path) {
+		if (!a.full.empty() && is_same_path(a.full, path)) {
 			return;
 		}
 	}
@@ -481,21 +481,30 @@ void attribute(const std::filesystem::path& path, std::vector<_attribute>& vecto
 
 	attribute(attr);
 
-	if (attr.link_type != LINK_TYPE::LINK_TYPE_NONE) {
-		if (attr.link.is_absolute()) {
-			attribute(generic_path(attr.link, true), vector);
+	if (attr.link_type == LINK_TYPE::LINK_TYPE_NONE) {
+		return;
+	}
+
+	if (attr.link.empty()) {
+		vector.push_back({});
+		return;
+	}
+
+	if (attr.link.is_absolute()) {
+		attribute(generic_path(attr.link, true), vector);
+		return;
+	}
+
+	if (attr.link.is_relative()) {
+		std::error_code ec;
+		std::filesystem::path parent = std::filesystem::canonical(attr.full.parent_path(), ec);
+		if (!ec) {
+			attribute(generic_path(parent / attr.link, true), vector);
 			return;
 		}
-		if (attr.link.is_relative()) {
-			std::error_code ec;
-			std::filesystem::path parent = std::filesystem::canonical(attr.full.parent_path(), ec);
-			if (!ec) {
-				attribute(generic_path(parent / attr.link, true), vector);
-				return;
-			}
-		}
-		vector.push_back({});
 	}
+
+	vector.push_back({});
 }
 
 std::vector<_string_t> multi_exte;
