@@ -146,6 +146,27 @@ describe("getGit", () => {
 		}
 	})
 
+	it("非 ASCII パスのリポジトリでもステータスを取得できる", async () => {
+		const UTF8_DIR = path.join(TEST, "git_日本語")
+		await fs.rm(UTF8_DIR, { recursive: true, force: true })
+		try {
+			await native.createDirectory(UTF8_DIR)
+			await fs.writeFile(path.join(UTF8_DIR, "tracked.txt"), "a")
+			git(UTF8_DIR, "init", "-q")
+			git(UTF8_DIR, "add", "-A")
+			git(UTF8_DIR, "commit", "-q", "-m", "init")
+			await fs.writeFile(path.join(UTF8_DIR, "tracked.txt"), "b")
+
+			const info = await native.getGit(UTF8_DIR, UTF8_DIR, 0)
+			assert.equal(info.wdir, UTF8_DIR)
+			assert(info.brch.startsWith("refs/heads/"))
+			assert(has(info.status["tracked.txt"]!, native.Git.WT_MODIFIED))
+		}
+		finally {
+			await fs.rm(UTF8_DIR, { recursive: true, force: true })
+		}
+	})
+
 	it("Git 管理外のディレクトリでは空の情報を返す", async () => {
 		const info = await native.getGit(TEST)
 		assert.equal(info.wdir, "")
