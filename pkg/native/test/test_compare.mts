@@ -36,6 +36,23 @@ describe("compare", () => {
 		assert.equal(await native.compare(path.join(DIR, "file1"), path.join(DIR, "file2")), false)
 	})
 
+	it("チャンク境界サイズおよび端数ありのファイルも正しく比較できる", async () => {
+		const exact = Buffer.alloc(4096, 0x61)
+		await fs.writeFile(path.join(DIR, "file1"), exact)
+		await fs.writeFile(path.join(DIR, "file2"), exact)
+		assert.equal(await native.compare(path.join(DIR, "file1"), path.join(DIR, "file2")), true)
+
+		const over1 = Buffer.alloc(4096 + 17, 0x62)
+		const over2 = Buffer.from(over1)
+		await fs.writeFile(path.join(DIR, "file1"), over1)
+		await fs.writeFile(path.join(DIR, "file2"), over2)
+		assert.equal(await native.compare(path.join(DIR, "file1"), path.join(DIR, "file2")), true)
+
+		over2[over2.length - 1] = 0x63
+		await fs.writeFile(path.join(DIR, "file2"), over2)
+		assert.equal(await native.compare(path.join(DIR, "file1"), path.join(DIR, "file2")), false)
+	})
+
 	it("同一ファイル・ディレクトリ・存在しないファイルはエラーになる", async () => {
 		await assert.rejects(
 			async () => await native.compare(path.join(DIR, "file1"), path.join(DIR, "file1")),

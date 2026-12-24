@@ -61,15 +61,23 @@ static void compare_async(uv_work_t* req)
 		file1.read(buffer1.data(), size);
 		file2.read(buffer2.data(), size);
 
-		if (std::memcmp(buffer1.data(), buffer2.data(), size) != 0) {
-			work->equal = false;
-			return;
-		}
-		if (file1.eof() != file2.eof()) {
+		if (file1.bad() || file2.bad() || (!file1.eof() && file1.fail()) || (!file2.eof() && file2.fail())) {
 			work->error = true;
 			return;
 		}
-		if (file1.eof() || file2.eof()) {
+
+		const std::streamsize read1 = file1.gcount();
+		const std::streamsize read2 = file2.gcount();
+		if (read1 != read2 || file1.eof() != file2.eof()) {
+			work->error = true;
+			return;
+		}
+
+		if (0 < read1 && std::memcmp(buffer1.data(), buffer2.data(), static_cast<size_t>(read1)) != 0) {
+			work->equal = false;
+			return;
+		}
+		if (file1.eof() && file2.eof()) {
 			break;
 		}
 	}
