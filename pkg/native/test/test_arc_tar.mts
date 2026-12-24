@@ -195,6 +195,13 @@ describe("archive (tar)", () => {
 			)
 		}
 
+		for (const [base, depth] of [["", -1], ["dir", 100], ["dir", 0x7fffffff]] as const) {
+			await assert.rejects(
+				async () => await native.getArchive(TAR, base, depth),
+				(err) => err === ERROR.INVALID_ARGUMENT,
+			)
+		}
+
 		for (const seek of [-1n, 1n << 63n, 1n << 64n]) {
 			await assert.rejects(
 				async () => await native.getArchiveEntry(TAR, "file.txt", seek),

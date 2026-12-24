@@ -184,13 +184,15 @@ void get_archive(const v8::FunctionCallbackInfo<v8::Value>& info)
 		delete work;
 		return;
 	}
-	work->min_depth = std::ranges::distance(work->base);
-	work->max_depth = work->min_depth + info[2].As<v8::Int32>()->Value();
-	if (work->max_depth < work->min_depth || 100 < work->max_depth) {
+	const std::ptrdiff_t min_depth = std::ranges::distance(work->base);
+	const int32_t depth = info[2].As<v8::Int32>()->Value();
+	if (min_depth < 0 || 100 < min_depth || depth < 0 || 100 - min_depth < depth) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
 		delete work;
 		return;
 	}
+	work->min_depth = static_cast<int>(min_depth);
+	work->max_depth = work->min_depth + depth;
 
 	work->henc = false;
 	work->m.clear();
