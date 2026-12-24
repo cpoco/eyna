@@ -17,19 +17,38 @@ static void create_file_async(uv_work_t* req)
 {
 	create_file_work* work = static_cast<create_file_work*>(req->data);
 
-	_attribute attr;
-	attr.full = work->abst;
-	attribute(attr);
+	#if OS_WIN64
 
-	if (attr.file_type != FILE_TYPE::FILE_TYPE_NONE) {
-		work->error = true;
-		return;
-	}
+		HANDLE handle = CreateFileW(
+			work->abst.c_str(),
+			GENERIC_WRITE,
+			0,
+			NULL,
+			CREATE_NEW,
+			FILE_ATTRIBUTE_NORMAL,
+			NULL
+		);
 
-	std::ofstream f(work->abst);
-	if (!f) {
-		work->error = true;
-	}
+		if (handle == INVALID_HANDLE_VALUE) {
+			work->error = true;
+			return;
+		}
+
+		CloseHandle(handle);
+
+	#elif OS_MAC64
+
+		int fd = ::open(work->abst.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+		if (fd == -1) {
+			work->error = true;
+			return;
+		}
+
+		if (::close(fd) != 0) {
+			work->error = true;
+		}
+
+	#endif
 }
 
 static void create_file_complete(uv_work_t* req, int status)

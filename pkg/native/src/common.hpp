@@ -38,6 +38,7 @@
 	#include <wrl/client.h>
 #elif OS_MAC64
 	#import <AppKit/AppKit.h>
+	#include <fcntl.h>
 	#include <unistd.h>
 #endif
 

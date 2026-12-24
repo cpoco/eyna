@@ -1,6 +1,7 @@
 // node --import tsx --test pkg/native/test/test_operation.mts
 
 import assert from "node:assert/strict"
+import fs from "node:fs/promises"
 import path from "node:path/posix"
 import { describe, it } from "node:test"
 
@@ -240,6 +241,50 @@ describe("operation", () => {
 		await native.createDirectory(path.join(DIR, "src2"))
 		await native.copy(SRC, path.join(DIR, "src2", "copy"))
 		assert.equal(await native.exists(path.join(DIR, "src2", "copy", "file")), true)
+
+		await native.moveToTrash(DIR)
+	})
+
+	it("createFile は既存ファイル内容を破壊せず、並列作成や壊れたシンボリックリンクでも排他的に失敗する", async () => {
+		const DIR = path.join(TEST, "test-create-file-excl")
+
+		if (await native.exists(DIR)) {
+			await native.moveToTrash(DIR)
+		}
+		await native.createDirectory(DIR)
+
+		// 内容のある既存ファイルへの createFile が失敗し、内容が維持されること
+		const EXISTING = path.join(DIR, "existing")
+		await fs.writeFile(EXISTING, "keep-content")
+		await assert.rejects(
+			async () => await native.createFile(EXISTING),
+			(err) => err === ERROR.FAILED,
+		)
+		assert.equal(await fs.readFile(EXISTING, "utf8"), "keep-content")
+
+		// 同一パスへの並列 createFile で 1 件のみ成功し、残りは FAILED になること
+		const RACE = path.join(DIR, "race")
+		const results = await Promise.allSettled(
+			Array.from({ length: 16 }, () => native.createFile(RACE)),
+		)
+		const fulfilled = results.filter((r) => r.status === "fulfilled")
+		const rejected = results.filter((r) => r.status === "rejected")
+		assert.equal(fulfilled.length, 1)
+		assert.equal(rejected.length, 15)
+		for (const r of rejected) {
+			assert.equal(r.reason, ERROR.FAILED)
+		}
+
+		// 壊れたシンボリックリンクと同名での createFile は FAILED になること
+		const TARGET = path.join(DIR, "target")
+		const DANGLING = path.join(DIR, "dangling")
+		await native.createFile(TARGET)
+		await native.createSymlink(DANGLING, TARGET)
+		await native.moveToTrash(TARGET)
+		await assert.rejects(
+			async () => await native.createFile(DANGLING),
+			(err) => err === ERROR.FAILED,
+		)
 
 		await native.moveToTrash(DIR)
 	})
