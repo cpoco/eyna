@@ -137,9 +137,6 @@ void attribute(_attribute& attribute)
 		if (attribute.win_attribute & FILE_ATTRIBUTE_DEVICE) {
 			attribute.file_type = FILE_TYPE::FILE_TYPE_NONE;
 		}
-		else if (attribute.win_attribute & FILE_ATTRIBUTE_REPARSE_POINT) {
-			attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
-		}
 		else if (attribute.win_attribute & FILE_ATTRIBUTE_DIRECTORY) {
 			attribute.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY;
 		}
@@ -160,7 +157,7 @@ void attribute(_attribute& attribute)
 			attribute.opt |= OPT_CLOUD;
 		}
 
-		if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
+		if (attribute.file_type != FILE_TYPE::FILE_TYPE_NONE && (attribute.win_attribute & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
 
 			HANDLE handle = CreateFileW(
 				attribute.full.c_str(),
@@ -194,8 +191,13 @@ void attribute(_attribute& attribute)
 			const size_t rep_end = header_size + static_cast<size_t>(reparse_data->ReparseDataLength);
 			const size_t data_end = bytes < rep_end ? static_cast<size_t>(bytes) : rep_end;
 
+			static const std::wregex re_drive(L"^/\\?\\?/[a-z]:($|/)", std::regex::flag_type::icase);
+			static const std::wregex re_unc(L"^/\\?\\?/unc/", std::regex::flag_type::icase);
+
 			// シンボリック
 			if (reparse_data->ReparseTag == IO_REPARSE_TAG_SYMLINK) {
+				attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
+
 				constexpr size_t path_offset = offsetof(REPARSE_DATA_BUFFER, SymbolicLinkReparseBuffer.PathBuffer);
 				if (data_end < path_offset) {
 					CloseHandle(handle);
@@ -219,10 +221,10 @@ void attribute(_attribute& attribute)
 
 				std::replace(str.begin(), str.end(), L'\\', L'/');
 
-				if (std::regex_search(str, std::wregex(L"^/\\?\\?/[a-z]:($|/)", std::regex::flag_type::icase))) {
+				if (std::regex_search(str, re_drive)) {
 					str.erase(0, 4);
 				}
-				else if (std::regex_search(str, std::wregex(L"^/\\?\\?/unc/", std::regex::flag_type::icase))) {
+				else if (std::regex_search(str, re_unc)) {
 					str.erase(1, 6);
 				}
 
@@ -231,6 +233,8 @@ void attribute(_attribute& attribute)
 			}
 			// ジャンクション
 			else if (reparse_data->ReparseTag == IO_REPARSE_TAG_MOUNT_POINT) {
+				attribute.file_type = FILE_TYPE::FILE_TYPE_LINK;
+
 				constexpr size_t path_offset = offsetof(REPARSE_DATA_BUFFER, MountPointReparseBuffer.PathBuffer);
 				if (data_end < path_offset) {
 					CloseHandle(handle);
@@ -254,7 +258,7 @@ void attribute(_attribute& attribute)
 
 				std::replace(str.begin(), str.end(), L'\\', L'/');
 
-				if (std::regex_search(str, std::wregex(L"^/\\?\\?/[a-z]:($|/)", std::regex::flag_type::icase))) {
+				if (std::regex_search(str, re_drive)) {
 					str.erase(0, 4);
 				}
 				else {
@@ -267,9 +271,11 @@ void attribute(_attribute& attribute)
 
 			CloseHandle(handle);
 		}
-		else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
 
-			if (!std::regex_match(attribute.full.extension().c_str(), std::wregex(L"^\\.lnk$", std::regex::flag_type::icase))) {
+		if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
+
+			static const std::wregex re_lnk(L"^\\.lnk$", std::regex::flag_type::icase);
+			if (!std::regex_match(attribute.full.extension().c_str(), re_lnk)) {
 				return;
 			}
 
