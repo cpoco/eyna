@@ -165,7 +165,7 @@ void attribute(_attribute& attribute)
 			HANDLE handle = CreateFileW(
 				attribute.full.c_str(),
 				0,
-				0,
+				FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
 				NULL,
 				OPEN_EXISTING,
 				FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
