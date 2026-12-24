@@ -30,7 +30,7 @@ public:
 		map.clear();
 	}
 
-	void add(const int32_t _id, const std::filesystem::path& _path, const v8::Local<v8::Function>& _callback)
+	bool add(const int32_t _id, const std::filesystem::path& _path, const v8::Local<v8::Function>& _callback)
 	{
 		if (map.count(_id) != 0) {
 			remove(_id);
@@ -40,16 +40,25 @@ public:
 
 		_data* data = new _data();
 
-		map.insert(std::make_pair(_id, data));
-
 		data->event = new uv_fs_event_t();
 		data->event->data = data;
 		data->id = _id;
 		data->path = _path;
+
+		if (uv_fs_event_init(uv_default_loop(), data->event) != 0) {
+			delete data->event;
+			delete data;
+			return false;
+		}
+
+		if (uv_fs_event_start(data->event, &_watch_map::callback, U8(data->path), UV_FS_EVENT_RECURSIVE) != 0) {
+			uv_close((uv_handle_t*)data->event, &_watch_map::release);
+			return false;
+		}
+
 		data->callback.Reset(ISOLATE, _callback);
-	
-		uv_fs_event_init(uv_default_loop(), data->event);
-		uv_fs_event_start(data->event, &_watch_map::callback, U8(data->path), UV_FS_EVENT_RECURSIVE);
+		map.insert(std::make_pair(_id, data));
+		return true;
 	}
 
 	void remove(const int32_t _id)
@@ -128,9 +137,9 @@ void watch(const v8::FunctionCallbackInfo<v8::Value>& info)
 		return;
 	}
 
-	watch_map.add(id, abst, info[2].As<v8::Function>());
+	bool result = watch_map.add(id, abst, info[2].As<v8::Function>());
 
-	info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, true));
+	info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, result));
 }
 
 void unwatch(const v8::FunctionCallbackInfo<v8::Value>& info)

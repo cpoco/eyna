@@ -1,5 +1,6 @@
 // node --import tsx --test pkg/native/test/test_watch.mts
 
+import assert from "node:assert/strict"
 import path from "node:path/posix"
 import { describe, it } from "node:test"
 import timers from "node:timers/promises"
@@ -65,5 +66,10 @@ describe("watch", () => {
 		await timers.setTimeout(3000)
 		native.unwatch(ID)
 		await native.moveToTrash(DIR2)
+	})
+
+	it("存在しないパスの監視は false を返す", () => {
+		const notExist = path.join(TEST, "watch-not-exist")
+		assert.equal(native.watch(ID, notExist, () => {}), false)
 	})
 })
