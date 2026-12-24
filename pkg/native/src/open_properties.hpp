@@ -18,11 +18,13 @@ void open_properties(const v8::FunctionCallbackInfo<v8::Value>& info)
 		return;
 	}
 
+	bool result = false;
+
 	#if OS_WIN64
 
 		com_scope _com;
 
-		SHObjectProperties(NULL, SHOP_FILEPATH, abst.make_preferred().c_str(), NULL);
+		result = SHObjectProperties(NULL, SHOP_FILEPATH, abst.make_preferred().c_str(), NULL) != FALSE;
 
 	#elif OS_MAC64
 
@@ -37,12 +39,12 @@ void open_properties(const v8::FunctionCallbackInfo<v8::Value>& info)
 			[pboard declareTypes:@[NSPasteboardTypeString] owner:nil];
 			[pboard setString:path forType:NSPasteboardTypeString];
 
-			NSPerformService(@"Finder/Show Info", pboard);
+			result = NSPerformService(@"Finder/Show Info", pboard) != NO;
 		} // @autoreleasepool
 
 	#endif
 
-	info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, true));
+	info.GetReturnValue().Set(v8::Boolean::New(ISOLATE, result));
 }
 
 #endif // include guard

@@ -131,8 +131,15 @@ void set_time(const v8::FunctionCallbackInfo<v8::Value>& info)
 		return;
 	}
 
-	work->ctime = info[1].As<v8::BigInt>()->Int64Value();
-	work->mtime = info[2].As<v8::BigInt>()->Int64Value();
+	bool lossless_c = false;
+	work->ctime = info[1].As<v8::BigInt>()->Int64Value(&lossless_c);
+	bool lossless_m = false;
+	work->mtime = info[2].As<v8::BigInt>()->Int64Value(&lossless_m);
+	if (!lossless_c || !lossless_m) {
+		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+		delete work;
+		return;
+	}
 
 	work->error = false;
 

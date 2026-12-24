@@ -217,8 +217,9 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 		return;
 	}
 
-	async->seek = info[3].As<v8::BigInt>()->Int64Value();
-	if (async->seek < 0) {
+	bool lossless = false;
+	async->seek = info[3].As<v8::BigInt>()->Int64Value(&lossless);
+	if (!lossless || async->seek < 0) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
 		delete async;
 		return;

@@ -193,5 +193,12 @@ describe("archive (tar)", () => {
 				(err) => err === ERROR.INVALID_T_PATH,
 			)
 		}
+
+		for (const seek of [-1n, 1n << 63n, 1n << 64n]) {
+			await assert.rejects(
+				async () => await native.getArchiveEntry(TAR, "file.txt", seek),
+				(err) => err === ERROR.INVALID_ARGUMENT,
+			)
+		}
 	})
 })

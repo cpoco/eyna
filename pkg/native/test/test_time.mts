@@ -86,4 +86,17 @@ describe("setTime", () => {
 			)
 		}
 	})
+
+	it("int64 範囲外の ctime / mtime は INVALID_ARGUMENT エラーになる", async () => {
+		const file = path.join(DIR, "file")
+		const over = 1n << 63n
+		const under = -(1n << 63n) - 1n
+
+		for (const [ctime, mtime] of [[over, MTIME], [under, MTIME], [CTIME, over], [CTIME, under]] as const) {
+			await assert.rejects(
+				async () => await native.setTime(file, ctime, mtime),
+				(err) => err === ERROR.INVALID_ARGUMENT,
+			)
+		}
+	})
 })
