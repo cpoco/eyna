@@ -28,6 +28,21 @@ declare namespace Type {
 		IMPLICIT = 1 << 5,
 		ENCRYPTED = 1 << 6,
 	}
+	enum Git {
+		IX_NEW = 1 << 0,
+		IX_MODIFIED = 1 << 1,
+		IX_DELETED = 1 << 2,
+		IX_TYPECHANGE = 1 << 4,
+		WT_NEW = 1 << 7,
+		WT_MODIFIED = 1 << 8,
+		WT_DELETED = 1 << 9,
+		WT_TYPECHANGE = 1 << 10,
+		IGNORED = 1 << 14,
+		CONFLICTED = 1 << 15,
+		INTERNAL = 1 << 20,
+		PHANTOM = 1 << 21,
+		SUBMODULE = 1 << 23,
+	}
 	type Archive = {
 		readonly full: string
 		readonly base: string
@@ -42,7 +57,7 @@ declare namespace Type {
 		readonly size: bigint
 		readonly reader: NodeJS.ReadableStream
 	}
-	type Attributes = Attribute[]
+	type Attributes = (Attribute | null)[]
 	type Attribute = {
 		readonly file_type: FileType
 		readonly full: string

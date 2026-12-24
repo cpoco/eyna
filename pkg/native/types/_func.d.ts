@@ -20,19 +20,19 @@ declare namespace Native {
 		path: string,
 		seek: bigint,
 	): Promise<Type.ArchiveReader>
-	function getAttribute(abstract: string, base?: string): Promise<Type.Attributes>
+	function getAttribute(abstract: string, base: string): Promise<Type.Attributes>
 	function getDirectory(
 		abstract: string,
-		base?: string,
-		sort?: Type.Sort,
-		depth?: number,
-		regexp?: RegExp | null,
+		base: string,
+		sort: Type.Sort,
+		depth: number,
+		regexp: RegExp | null,
 	): Promise<Type.Directory>
 	function getGit(
 		abstract: string,
-		base?: string,
-		depth?: number,
-		regexp?: RegExp | null,
+		base: string,
+		depth: number,
+		regexp: RegExp | null,
 	): Promise<Type.GitInfo>
 	function getIcon(abstract: string): Promise<Buffer>
 	function getIconType(extension: string): Promise<Buffer>

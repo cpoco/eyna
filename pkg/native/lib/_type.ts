@@ -63,7 +63,7 @@ export type ArchiveReader = {
 	readonly reader: NodeJS.ReadableStream
 }
 
-export type Attributes = Attribute[]
+export type Attributes = (Attribute | null)[]
 
 export type Attribute = {
 	readonly file_type: FileType
