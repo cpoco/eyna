@@ -307,9 +307,10 @@ void attribute(_attribute& attribute)
 				if (attribute.file_type == FILE_TYPE::FILE_TYPE_LINK) {
 					attribute.link_type = LINK_TYPE::LINK_TYPE_SYMBOLIC;
 
-					_char_t link[PATH_MAX] = {};
-					if (-1 != readlink(attribute.full.c_str(), link, PATH_MAX)) {
-						attribute.link = std::filesystem::path(_string_t(link));
+					std::error_code ec = {};
+					std::filesystem::path target = std::filesystem::read_symlink(attribute.full, ec);
+					if (!ec) {
+						attribute.link = std::move(target);
 					}
 				}
 				else if (attribute.file_type == FILE_TYPE::FILE_TYPE_FILE) {
