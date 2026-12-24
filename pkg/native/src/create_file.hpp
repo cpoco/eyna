@@ -25,7 +25,7 @@ static void create_file_async(uv_work_t* req)
 			0,
 			NULL,
 			CREATE_NEW,
-			FILE_ATTRIBUTE_NORMAL,
+			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
 			NULL
 		);
 

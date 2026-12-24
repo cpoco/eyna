@@ -32,16 +32,20 @@ static void create_symlink_async(uv_work_t* req)
 	trgt.full = work->trgt;
 	attribute(trgt);
 
-	if (trgt.file_type == FILE_TYPE::FILE_TYPE_FILE || trgt.file_type == FILE_TYPE::FILE_TYPE_LINK) {
+	if (trgt.file_type == FILE_TYPE::FILE_TYPE_DIRECTORY
+		#if OS_WIN64
+			|| (trgt.file_type == FILE_TYPE::FILE_TYPE_LINK && (trgt.win_attribute & FILE_ATTRIBUTE_DIRECTORY) != 0)
+		#endif
+	) {
 		std::error_code ec;
-		std::filesystem::create_symlink(work->trgt, work->link, ec);
+		std::filesystem::create_directory_symlink(work->trgt, work->link, ec);
 		if (ec) {
 			work->error = true;
 		}
 	}
-	else if (trgt.file_type == FILE_TYPE::FILE_TYPE_DIRECTORY) {
+	else if (trgt.file_type == FILE_TYPE::FILE_TYPE_FILE || trgt.file_type == FILE_TYPE::FILE_TYPE_LINK) {
 		std::error_code ec;
-		std::filesystem::create_directory_symlink(work->trgt, work->link, ec);
+		std::filesystem::create_symlink(work->trgt, work->link, ec);
 		if (ec) {
 			work->error = true;
 		}

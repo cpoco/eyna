@@ -288,4 +288,28 @@ describe("operation", () => {
 
 		await native.moveToTrash(DIR)
 	})
+
+	it("ディレクトリリンクを指すシンボリックリンクをディレクトリとして辿れる", async () => {
+		const DIR = path.join(TEST, "test-symlink-dir-link")
+		const TARGET = path.join(DIR, "target")
+		const CHILD = path.join(TARGET, "child")
+		const LINK1 = path.join(DIR, "link1")
+		const LINK2 = path.join(DIR, "link2")
+
+		if (await native.exists(DIR)) {
+			await native.moveToTrash(DIR)
+		}
+		await native.createDirectory(TARGET)
+		await native.createFile(CHILD)
+		await native.createSymlink(LINK1, TARGET)
+		await native.createSymlink(LINK2, LINK1)
+
+		assert.equal(await native.exists(path.join(LINK2, "child")), true)
+		const d = await native.getDirectory(LINK2)
+		assert.equal(d.e, 0)
+		assert.equal(d.list.length, 1)
+		assert.equal(d.list[0].rltv, path.join(LINK2, "child"))
+
+		await native.moveToTrash(DIR)
+	})
 })
