@@ -176,8 +176,8 @@ void attribute(_attribute& attribute)
 				return;
 			}
 
-			int8_t buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE] = {};
-			REPARSE_DATA_BUFFER* reparse_data = (REPARSE_DATA_BUFFER*)buffer;
+			alignas(REPARSE_DATA_BUFFER) uint8_t buffer[MAXIMUM_REPARSE_DATA_BUFFER_SIZE] = {};
+			REPARSE_DATA_BUFFER* reparse_data = reinterpret_cast<REPARSE_DATA_BUFFER*>(buffer);
 			DWORD bytes = 0;
 
 			if (!DeviceIoControl(handle, FSCTL_GET_REPARSE_POINT, NULL, 0, buffer, sizeof(buffer), &bytes, NULL)) {
@@ -185,11 +185,37 @@ void attribute(_attribute& attribute)
 				return;
 			}
 
+			constexpr size_t header_size = offsetof(REPARSE_DATA_BUFFER, GenericReparseBuffer);
+			if (bytes < header_size || sizeof(buffer) < bytes) {
+				CloseHandle(handle);
+				return;
+			}
+
+			const size_t rep_end = header_size + static_cast<size_t>(reparse_data->ReparseDataLength);
+			const size_t data_end = bytes < rep_end ? static_cast<size_t>(bytes) : rep_end;
+
 			// シンボリック
 			if (reparse_data->ReparseTag == IO_REPARSE_TAG_SYMLINK) {
+				constexpr size_t path_offset = offsetof(REPARSE_DATA_BUFFER, SymbolicLinkReparseBuffer.PathBuffer);
+				if (data_end < path_offset) {
+					CloseHandle(handle);
+					return;
+				}
+				const size_t avail = data_end - path_offset;
+				const size_t sub_offset = reparse_data->SymbolicLinkReparseBuffer.SubstituteNameOffset;
+				const size_t sub_length = reparse_data->SymbolicLinkReparseBuffer.SubstituteNameLength;
+				if ((sub_offset % sizeof(_char_t)) != 0
+					|| (sub_length % sizeof(_char_t)) != 0
+					|| avail < sub_offset
+					|| avail - sub_offset < sub_length)
+				{
+					CloseHandle(handle);
+					return;
+				}
+
 				_string_t str(
-					reparse_data->SymbolicLinkReparseBuffer.PathBuffer + (reparse_data->SymbolicLinkReparseBuffer.SubstituteNameOffset / sizeof(_char_t)),
-					reparse_data->SymbolicLinkReparseBuffer.SubstituteNameLength / sizeof(_char_t));
+					reparse_data->SymbolicLinkReparseBuffer.PathBuffer + (sub_offset / sizeof(_char_t)),
+					sub_length / sizeof(_char_t));
 
 				std::replace(str.begin(), str.end(), L'\\', L'/');
 
@@ -205,9 +231,26 @@ void attribute(_attribute& attribute)
 			}
 			// ジャンクション
 			else if (reparse_data->ReparseTag == IO_REPARSE_TAG_MOUNT_POINT) {
+				constexpr size_t path_offset = offsetof(REPARSE_DATA_BUFFER, MountPointReparseBuffer.PathBuffer);
+				if (data_end < path_offset) {
+					CloseHandle(handle);
+					return;
+				}
+				const size_t avail = data_end - path_offset;
+				const size_t sub_offset = reparse_data->MountPointReparseBuffer.SubstituteNameOffset;
+				const size_t sub_length = reparse_data->MountPointReparseBuffer.SubstituteNameLength;
+				if ((sub_offset % sizeof(_char_t)) != 0
+					|| (sub_length % sizeof(_char_t)) != 0
+					|| avail < sub_offset
+					|| avail - sub_offset < sub_length)
+				{
+					CloseHandle(handle);
+					return;
+				}
+
 				_string_t str(
-					reparse_data->MountPointReparseBuffer.PathBuffer + (reparse_data->MountPointReparseBuffer.SubstituteNameOffset / sizeof(_char_t)),
-					reparse_data->MountPointReparseBuffer.SubstituteNameLength / sizeof(_char_t));
+					reparse_data->MountPointReparseBuffer.PathBuffer + (sub_offset / sizeof(_char_t)),
+					sub_length / sizeof(_char_t));
 
 				std::replace(str.begin(), str.end(), L'\\', L'/');
 
