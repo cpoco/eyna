@@ -103,7 +103,8 @@ jobs:
           node pkg/native/scripts/cmake_node.mts
       - run: |
           node --import tsx pkg/fixture/index.mts
-      - run: >-
+      - shell: bash
+        run: >-
           node --import tsx --test --test-concurrency=1
           pkg/native/test/test_compare.mts
           pkg/native/test/test_get.mts
@@ -129,7 +130,8 @@ jobs:
           node pkg/native/scripts/cmake_electron.mts
       - run: |
           node --import tsx pkg/fixture/index.mts
-      - env:
+      - shell: bash
+        env:
           ELECTRON_RUN_AS_NODE: 1
         run: >-
           ./cache/electron-${{ env.ELECTRON_VERSION }}/${{ matrix.electron }} --import tsx --test --test-concurrency=1
