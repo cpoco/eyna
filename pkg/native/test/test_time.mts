@@ -57,6 +57,20 @@ describe("setTime", () => {
 		assert.equal(a[0].mtime, MTIME)
 	})
 
+	it("1970 年以前（サブ秒あり）の ctime / mtime を設定できる", async () => {
+		const file = path.join(DIR, "file_before_epoch")
+		await native.createFile(file)
+
+		const ctime = -500_000000n
+		const mtime = -1_250000000n
+		await native.setTime(file, ctime, mtime)
+
+		const a = await native.getAttribute(file)
+		assert.equal(a.length, 1)
+		assert.equal(a[0].ctime, ctime)
+		assert.equal(a[0].mtime, mtime)
+	})
+
 	it("存在しないファイルは FAILED エラーになる", async () => {
 		await assert.rejects(
 			async () => await native.setTime(path.join(DIR, "test-not-exist-file"), CTIME, MTIME),

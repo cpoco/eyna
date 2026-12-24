@@ -68,9 +68,19 @@ static void set_time_async(uv_work_t* req)
 		attr_list.bitmapcount = ATTR_BIT_MAP_COUNT;
 		attr_list.commonattr = ATTR_CMN_CRTIME | ATTR_CMN_MODTIME;
 
+		auto to_timespec = [](int64_t ns) -> struct timespec {
+			time_t sec = static_cast<time_t>(ns / 1000000000);
+			long nsec = static_cast<long>(ns % 1000000000);
+			if (nsec < 0) {
+				sec -= 1;
+				nsec += 1000000000;
+			}
+			return { sec, nsec };
+		};
+
 		struct timespec times[2] = {
-			{ (time_t)(work->ctime / 1000000000), (long)(work->ctime % 1000000000) },
-			{ (time_t)(work->mtime / 1000000000), (long)(work->mtime % 1000000000) },
+			to_timespec(work->ctime),
+			to_timespec(work->mtime),
 		};
 
 		if (setattrlist(work->abst.c_str(), &attr_list, times, sizeof(times), FSOPT_NOFOLLOW) != 0) {
