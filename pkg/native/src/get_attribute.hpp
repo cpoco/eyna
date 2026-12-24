@@ -115,7 +115,10 @@ void get_attribute(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	work->v.clear();
 
-	uv_queue_work(uv_default_loop(), &work->handle, get_attribute_async, get_attribute_complete);
+	if (uv_queue_work(uv_default_loop(), &work->handle, get_attribute_async, get_attribute_complete) != 0) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		delete work;
+	}
 }
 
 #endif // include guard

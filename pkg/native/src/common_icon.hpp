@@ -18,17 +18,22 @@ static void icon_queue_complete(uv_work_t* req, int status)
 
 	icon_busy = false;
 
-	if (!icon_queue.empty()) {
+	while (!icon_queue.empty()) {
 		icon_queue_entry entry = icon_queue.front();
 		icon_queue.pop();
 
 		icon_busy             = true;
 		icon_current_complete = entry.after_work_cb;
-		uv_queue_work(uv_default_loop(), entry.handle, entry.work_cb, icon_queue_complete);
+		if (uv_queue_work(uv_default_loop(), entry.handle, entry.work_cb, icon_queue_complete) == 0) {
+			return;
+		}
+
+		entry.after_work_cb(entry.handle, UV_ECANCELED);
+		icon_busy = false;
 	}
 }
 
-static void icon_queue_work(uv_work_t* handle, uv_work_cb work_cb, uv_after_work_cb after_work_cb)
+static bool icon_queue_work(uv_work_t* handle, uv_work_cb work_cb, uv_after_work_cb after_work_cb)
 {
 	if (icon_busy) {
 		icon_queue_entry entry;
@@ -36,11 +41,17 @@ static void icon_queue_work(uv_work_t* handle, uv_work_cb work_cb, uv_after_work
 		entry.work_cb       = work_cb;
 		entry.after_work_cb = after_work_cb;
 		icon_queue.push(entry);
+		return true;
 	}
 	else {
 		icon_busy             = true;
 		icon_current_complete = after_work_cb;
-		uv_queue_work(uv_default_loop(), handle, work_cb, icon_queue_complete);
+		if (uv_queue_work(uv_default_loop(), handle, work_cb, icon_queue_complete) != 0) {
+			icon_busy             = false;
+			icon_current_complete = nullptr;
+			return false;
+		}
+		return true;
 	}
 }
 

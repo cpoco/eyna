@@ -105,7 +105,10 @@ void get_volume(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	work->volumes.clear();
 
-	uv_queue_work(uv_default_loop(), &work->handle, get_volume_async, get_volume_complete);
+	if (uv_queue_work(uv_default_loop(), &work->handle, get_volume_async, get_volume_complete) != 0) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		delete work;
+	}
 }
 
 #endif // include guard

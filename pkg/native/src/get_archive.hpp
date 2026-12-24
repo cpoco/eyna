@@ -200,7 +200,10 @@ void get_archive(const v8::FunctionCallbackInfo<v8::Value>& info)
 	work->f = 0;
 	work->e = 0;
 
-	uv_queue_work(uv_default_loop(), &work->handle, get_archive_async, get_archive_complete);
+	if (uv_queue_work(uv_default_loop(), &work->handle, get_archive_async, get_archive_complete) != 0) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		delete work;
+	}
 }
 
 #endif // include guard

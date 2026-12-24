@@ -170,7 +170,10 @@ void get_icon(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	work->size = 0;
 
-	icon_queue_work(&work->handle, get_icon_async, get_icon_complete);
+	if (!icon_queue_work(&work->handle, get_icon_async, get_icon_complete)) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		delete work;
+	}
 }
 
 #endif // include guard

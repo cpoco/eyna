@@ -68,7 +68,10 @@ void create_directory(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	work->error = false;
 
-	uv_queue_work(uv_default_loop(), &work->handle, create_directory_async, create_directory_complete);
+	if (uv_queue_work(uv_default_loop(), &work->handle, create_directory_async, create_directory_complete) != 0) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		delete work;
+	}
 }
 
 #endif // include guard

@@ -207,7 +207,10 @@ void get_git(const v8::FunctionCallbackInfo<v8::Value>& info)
 	work->brch.clear();
 	work->v.clear();
 
-	uv_queue_work(uv_default_loop(), &work->handle, get_git_async, get_git_complete);
+	if (uv_queue_work(uv_default_loop(), &work->handle, get_git_async, get_git_complete) != 0) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		delete work;
+	}
 }
 
 #endif // include guard

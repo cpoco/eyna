@@ -108,7 +108,10 @@ void move_to_trash(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	work->error = false;
 
-	uv_queue_work(uv_default_loop(), &work->handle, move_to_trash_async, move_to_trash_complete);
+	if (uv_queue_work(uv_default_loop(), &work->handle, move_to_trash_async, move_to_trash_complete) != 0) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		delete work;
+	}
 }
 
 #endif // include guard
