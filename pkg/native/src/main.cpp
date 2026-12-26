@@ -24,7 +24,8 @@
 
 void cleanup(void* arg)
 {
-	watch_map.clear();
+	get_archive_entry_cleanup();
+	watch_cleanup();
 	git_libgit2_shutdown();
 }
 

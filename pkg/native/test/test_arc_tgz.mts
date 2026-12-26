@@ -1,6 +1,7 @@
 // node --import tsx --test pkg/native/test/test_arc_tgz.mts
 
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { once } from "node:events"
 import path from "node:path/posix"
 import { type Readable } from "node:stream"
@@ -167,22 +168,27 @@ describe("archive (tgz)", () => {
 		const SIZE = 10 * 1024 * 1024
 
 		const entry = await native.getArchiveEntry(LARGE, "large.bin")
-		assert.equal(entry.size, BigInt(SIZE))
-
 		const reader = entry.reader as Readable
-		await new Promise((resolve) => setTimeout(resolve, 100))
+		try {
+			assert.equal(entry.size, BigInt(SIZE))
 
-		assert.ok(reader.readableLength > 0)
-		assert.ok(reader.readableLength < 1024 * 1024)
+			await new Promise((resolve) => setTimeout(resolve, 100))
 
-		const buf = await readStream(reader)
-		assert.equal(buf.length, SIZE)
+			assert.ok(reader.readableLength > 0)
+			assert.ok(reader.readableLength < 1024 * 1024)
 
-		const expected = Buffer.alloc(SIZE)
-		for (let i = 0; i < SIZE; i++) {
-			expected[i] = i & 0xff
+			const buf = await readStream(reader)
+			assert.equal(buf.length, SIZE)
+
+			const expected = Buffer.alloc(SIZE)
+			for (let i = 0; i < SIZE; i++) {
+				expected[i] = i & 0xff
+			}
+			assert.equal(Buffer.compare(buf, expected), 0)
 		}
-		assert.equal(Buffer.compare(buf, expected), 0)
+		finally {
+			reader.destroy()
+		}
 	})
 
 	it("大きなエントリの読み込み途中で reader.destroy() しても正常に終了できる", async () => {
@@ -190,23 +196,42 @@ describe("archive (tgz)", () => {
 		const SIZE = 10 * 1024 * 1024
 
 		const entry = await native.getArchiveEntry(LARGE, "large.bin")
-		assert.equal(entry.size, BigInt(SIZE))
-
 		const reader = entry.reader as Readable
-		const first = await new Promise<Buffer>((resolve) => {
-			reader.once("data", (chunk: Buffer) => {
-				reader.pause()
-				resolve(chunk)
+		try {
+			assert.equal(entry.size, BigInt(SIZE))
+
+			const first = await new Promise<Buffer>((resolve) => {
+				reader.once("data", (chunk: Buffer) => {
+					reader.pause()
+					resolve(chunk)
+				})
+				reader.resume()
 			})
-			reader.resume()
-		})
-		assert.ok(first.length > 0)
-		assert.ok(first.length < SIZE)
+			assert.ok(first.length > 0)
+			assert.ok(first.length < SIZE)
 
-		const closed = once(reader, "close")
-		reader.destroy()
-		await closed
+			const closed = once(reader, "close")
+			reader.destroy()
+			await closed
 
-		assert.equal(reader.destroyed, true)
+			assert.equal(reader.destroyed, true)
+		}
+		finally {
+			reader.destroy()
+		}
+	})
+
+	it("未消費・未破棄の reader が残っていてもプロセスがハングせず終了する", () => {
+		const LARGE = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_large.tgz")
+		execFileSync(
+			process.execPath,
+			[
+				"--import",
+				"tsx",
+				"-e",
+				`import * as native from "@eyna/native/lib/browser.ts"; await native.getArchiveEntry(${JSON.stringify(LARGE)}, "large.bin");`,
+			],
+			{ timeout: 10_000 },
+		)
 	})
 })

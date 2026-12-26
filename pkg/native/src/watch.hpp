@@ -116,6 +116,11 @@ public:
 
 } watch_map = _watch_map();
 
+void watch_cleanup()
+{
+	watch_map.clear();
+}
+
 void watch(const v8::FunctionCallbackInfo<v8::Value>& info)
 {
 	v8::HandleScope _(ISOLATE);

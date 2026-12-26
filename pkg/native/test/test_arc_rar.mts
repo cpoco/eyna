@@ -1,6 +1,7 @@
 // node --import tsx --test pkg/native/test/test_arc_rar.mts
 
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { once } from "node:events"
 import path from "node:path/posix"
 import { type Readable } from "node:stream"
@@ -218,5 +219,19 @@ describe("archive (rar)", () => {
 		finally {
 			reader.destroy()
 		}
+	})
+
+	it("未消費・未破棄の reader が残っていてもプロセスがハングせず終了する", () => {
+		const LARGE = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_large.rar")
+		execFileSync(
+			process.execPath,
+			[
+				"--import",
+				"tsx",
+				"-e",
+				`import * as native from "@eyna/native/lib/browser.ts"; await native.getArchiveEntry(${JSON.stringify(LARGE)}, "large.bin");`,
+			],
+			{ timeout: 10_000 },
+		)
 	})
 })

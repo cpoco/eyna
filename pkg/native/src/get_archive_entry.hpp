@@ -67,11 +67,24 @@ void get_archive_entry_close(uv_handle_t* handle)
 	get_archive_entry_release(async);
 }
 
+static std::set<get_archive_entry_async*> archive_entry_set;
+
 static void get_archive_entry_close_handle(get_archive_entry_async* async)
 {
 	if (!async->closing) {
 		async->closing = true;
+		archive_entry_set.erase(async);
 		uv_close((uv_handle_t*)&async->handle, get_archive_entry_close);
+	}
+}
+
+void get_archive_entry_cleanup()
+{
+	while (!archive_entry_set.empty()) {
+		get_archive_entry_async* async = *archive_entry_set.begin();
+		async->aborted = true;
+		get_archive_entry_cancel(async);
+		get_archive_entry_close_handle(async);
 	}
 }
 
@@ -152,6 +165,7 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 
 		if (!ret->BooleanValue(ISOLATE)) {
 			async->paused = true;
+			uv_unref((uv_handle_t*)&async->handle);
 		}
 	}
 
@@ -217,6 +231,7 @@ static void get_archive_entry_read(const v8::FunctionCallbackInfo<v8::Value>& in
 	}
 
 	async->paused = false;
+	uv_ref((uv_handle_t*)&async->handle);
 	get_archive_entry_drain(async);
 }
 
@@ -454,6 +469,7 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 	async->cancelled = false;
 
 	uv_async_init(uv_default_loop(), &async->handle, get_archive_entry_callback);
+	archive_entry_set.insert(async);
 	std::thread(get_archive_entry_thread, async).detach();
 }
 
