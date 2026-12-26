@@ -1,7 +1,9 @@
 // node --import tsx --test pkg/native/test/test_arc_rar.mts
 
 import assert from "node:assert/strict"
+import { once } from "node:events"
 import path from "node:path/posix"
+import { type Readable } from "node:stream"
 import { describe, it } from "node:test"
 
 import * as native from "@eyna/native/lib/browser.ts"
@@ -157,6 +159,64 @@ describe("archive (rar)", () => {
 				async () => await native.getArchiveEntry(RAR, error_path),
 				(err) => err === ERROR.INVALID_T_PATH,
 			)
+		}
+	})
+
+	it("大きなエントリでバックプレッシャーが効き、再開後に全データを欠損なく読み込める", async () => {
+		const LARGE = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_large.rar")
+		const SIZE = 100 * 1024 * 1024
+
+		const entry = await native.getArchiveEntry(LARGE, "large.bin")
+		const reader = entry.reader as Readable
+		try {
+			assert.equal(entry.size, BigInt(SIZE))
+
+			await new Promise((resolve) => setTimeout(resolve, 100))
+
+			assert.ok(reader.readableLength > 0)
+			assert.ok(reader.readableLength < SIZE)
+
+			const buf = await readStream(reader)
+			assert.equal(buf.length, SIZE)
+
+			const expected = Buffer.alloc(SIZE)
+			for (let i = 0; i < SIZE; i++) {
+				expected[i] = i & 0xff
+			}
+			assert.equal(Buffer.compare(buf, expected), 0)
+		}
+		finally {
+			reader.destroy()
+		}
+	})
+
+	it("大きなエントリの読み込み途中で reader.destroy() しても正常に終了できる", async () => {
+		const LARGE = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_large.rar")
+		const SIZE = 100 * 1024 * 1024
+
+		const entry = await native.getArchiveEntry(LARGE, "large.bin")
+		const reader = entry.reader as Readable
+		try {
+			assert.equal(entry.size, BigInt(SIZE))
+
+			const first = await new Promise<Buffer>((resolve) => {
+				reader.once("data", (chunk: Buffer) => {
+					reader.pause()
+					resolve(chunk)
+				})
+				reader.resume()
+			})
+			assert.ok(first.length > 0)
+			assert.ok(first.length < SIZE)
+
+			const closed = once(reader, "close")
+			reader.destroy()
+			await closed
+
+			assert.equal(reader.destroyed, true)
+		}
+		finally {
+			reader.destroy()
 		}
 	})
 })
