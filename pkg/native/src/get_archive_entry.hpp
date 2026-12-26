@@ -3,6 +3,8 @@
 
 #include "common.hpp"
 
+constexpr size_t ARCHIVE_ENTRY_MAX_QUEUE_BYTES = BLOCK_SIZE * 16;
+
 struct get_archive_entry_async
 {
 	uv_async_t handle;
@@ -11,6 +13,8 @@ struct get_archive_entry_async
 	v8::Global<v8::Promise::Resolver> promise;
 	bool resolved;
 	bool aborted;
+	bool paused;
+	bool closing;
 	v8::Global<v8::Object> reader; // stream.Readable
 	v8::Global<v8::Function> push; // reader.push
 
@@ -19,11 +23,37 @@ struct get_archive_entry_async
 	int64_t seek;
 
 	std::mutex mtx;
+	std::condition_variable cv;
 	std::deque<std::vector<uint8_t>> queue;
+	size_t queued_bytes;
 	int64_t size;
 	bool done;
 	bool error;
+	bool cancelled;
 };
+
+static void get_archive_entry_release(get_archive_entry_async* async)
+{
+	if (--async->ref == 0) {
+		delete async;
+	}
+}
+
+static void get_archive_entry_cancel(get_archive_entry_async* async)
+{
+	std::lock_guard<std::mutex> lock(async->mtx);
+	async->cancelled = true;
+	async->queue.clear();
+	async->queued_bytes = 0;
+	async->cv.notify_one();
+}
+
+static void get_archive_entry_weak(const v8::WeakCallbackInfo<get_archive_entry_async>& data)
+{
+	get_archive_entry_async* async = data.GetParameter();
+	async->reader.Reset();
+	get_archive_entry_release(async);
+}
 
 // uv_close_cb
 void get_archive_entry_close(uv_handle_t* handle)
@@ -31,32 +61,34 @@ void get_archive_entry_close(uv_handle_t* handle)
 	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(handle->data);
 
 	async->promise.Reset();
-	async->reader.Reset();
 	async->push.Reset();
+	async->reader.SetWeak(async, get_archive_entry_weak, v8::WeakCallbackType::kParameter);
 
-	if (--async->ref == 0) {
-		delete async;
+	get_archive_entry_release(async);
+}
+
+static void get_archive_entry_close_handle(get_archive_entry_async* async)
+{
+	if (!async->closing) {
+		async->closing = true;
+		uv_close((uv_handle_t*)&async->handle, get_archive_entry_close);
 	}
 }
 
-// uv_async_cb
-void get_archive_entry_callback(uv_async_t* handle)
+static void get_archive_entry_drain(get_archive_entry_async* async)
 {
-	v8::HandleScope _(ISOLATE);
-	callback_scope _c;
-
-	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(handle->data);
+	if (async->closing) {
+		return;
+	}
 
 	v8::Local<v8::Object> stream = async->reader.Get(ISOLATE);
 	v8::Local<v8::Function> push = async->push.Get(ISOLATE);
 
-	std::deque<std::vector<uint8_t>> local;
-	int64_t size = 0;
+	int64_t size = -1;
 	bool done = false;
 	bool error = false;
 	{
 		std::lock_guard<std::mutex> lock(async->mtx);
-		local.swap(async->queue);
 		size = async->size;
 		done = async->done;
 		error = async->error;
@@ -74,37 +106,68 @@ void get_archive_entry_callback(uv_async_t* handle)
 		}
 		else if (done) {
 			async->promise.Get(ISOLATE)->Reject(CONTEXT, to_string(ERROR_FAILED));
-
-			uv_close((uv_handle_t*)&async->handle, get_archive_entry_close);
+			get_archive_entry_close_handle(async);
+			return;
+		}
+		else {
 			return;
 		}
 	}
 
-	v8::TryCatch try_catch(ISOLATE);
-
-	if (!async->aborted) {
-		for (std::vector<uint8_t>& block : local) {
-			v8::Local<v8::Object> chunk;
-			if (!node::Buffer::Copy(
-				ISOLATE,
-				reinterpret_cast<char*>(block.data()),
-				block.size()
-			).ToLocal(&chunk))
-			{
-				async->aborted = true;
+	while (!async->aborted && !async->paused && !async->closing) {
+		std::vector<uint8_t> block;
+		{
+			std::lock_guard<std::mutex> lock(async->mtx);
+			if (async->queue.empty()) {
 				break;
 			}
+			block = std::move(async->queue.front());
+			async->queue.pop_front();
+			async->queued_bytes -= block.size();
+			async->cv.notify_one();
+		}
 
-			// reader.push(chunk)
-			v8::Local<v8::Value> argv[1] = {chunk};
-			if (push->Call(CONTEXT, stream, 1, argv).IsEmpty()) {
-				async->aborted = true;
-				break;
-			}
+		v8::Local<v8::Object> chunk;
+		if (!node::Buffer::Copy(
+			ISOLATE,
+			reinterpret_cast<char*>(block.data()),
+			block.size()
+		).ToLocal(&chunk))
+		{
+			async->aborted = true;
+			get_archive_entry_cancel(async);
+			get_archive_entry_close_handle(async);
+			return;
+		}
+
+		// reader.push(chunk)
+		v8::Local<v8::Value> argv[1] = {chunk};
+		v8::Local<v8::Value> ret;
+		if (!push->Call(CONTEXT, stream, 1, argv).ToLocal(&ret)) {
+			async->aborted = true;
+			get_archive_entry_cancel(async);
+			get_archive_entry_close_handle(async);
+			return;
+		}
+
+		if (!ret->BooleanValue(ISOLATE)) {
+			async->paused = true;
 		}
 	}
 
-	if (done) {
+	if (async->closing) {
+		return;
+	}
+
+	bool empty = false;
+	{
+		std::lock_guard<std::mutex> lock(async->mtx);
+		empty = async->queue.empty();
+		done = async->done;
+		error = async->error;
+	}
+
+	if (done && empty) {
 		if (!async->aborted) {
 			if (!error) {
 				// reader.push(null)
@@ -125,11 +188,48 @@ void get_archive_entry_callback(uv_async_t* handle)
 			}
 		}
 
-		uv_close((uv_handle_t*)&async->handle, get_archive_entry_close);
+		get_archive_entry_close_handle(async);
 	}
+}
+
+// uv_async_cb
+void get_archive_entry_callback(uv_async_t* handle)
+{
+	v8::HandleScope _(ISOLATE);
+	callback_scope _c;
+	v8::TryCatch try_catch(ISOLATE);
+
+	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(handle->data);
+	get_archive_entry_drain(async);
 
 	if (try_catch.HasCaught()) {
 		node::FatalException(ISOLATE, try_catch);
+	}
+}
+
+static void get_archive_entry_read(const v8::FunctionCallbackInfo<v8::Value>& info)
+{
+	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(info.Data().As<v8::External>()->Value());
+	if (async->closing || async->aborted) {
+		return;
+	}
+
+	async->paused = false;
+	get_archive_entry_drain(async);
+}
+
+static void get_archive_entry_destroy(const v8::FunctionCallbackInfo<v8::Value>& info)
+{
+	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(info.Data().As<v8::External>()->Value());
+	if (!async->closing) {
+		async->aborted = true;
+		get_archive_entry_cancel(async);
+		get_archive_entry_close_handle(async);
+	}
+
+	if (info.Length() >= 2 && info[1]->IsFunction()) {
+		v8::Local<v8::Value> argv[1] = {info[0]};
+		(void)info[1].As<v8::Function>()->Call(CONTEXT, v8::Undefined(ISOLATE), 1, argv);
 	}
 }
 
@@ -154,8 +254,10 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 			{
 				std::lock_guard<std::mutex> lock(async->mtx);
 				async->size = ent.size;
+				if (!async->cancelled) {
+					uv_async_send(&async->handle);
+				}
 			}
-			uv_async_send(&async->handle);
 
 			size_t seek = static_cast<size_t>(async->seek);
 
@@ -164,6 +266,16 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 			la_int64_t offset = 0;
 
 			while (true) {
+				{
+					std::unique_lock<std::mutex> lock(async->mtx);
+					async->cv.wait(lock, [&] {
+						return async->cancelled || async->queued_bytes < ARCHIVE_ENTRY_MAX_QUEUE_BYTES;
+					});
+					if (async->cancelled) {
+						break;
+					}
+				}
+
 				int r = archive_read_data_block(a, &buff, &size, &offset);
 
 				if (r == ARCHIVE_EOF) {
@@ -184,9 +296,13 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 
 				{
 					std::lock_guard<std::mutex> lock(async->mtx);
+					if (async->cancelled) {
+						break;
+					}
+					async->queued_bytes += block.size();
 					async->queue.push_back(std::move(block));
+					uv_async_send(&async->handle);
 				}
-				uv_async_send(&async->handle);
 			}
 
 			return IT_CB_STOP;
@@ -197,12 +313,12 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 		std::lock_guard<std::mutex> lock(async->mtx);
 		async->done = true;
 		async->error = it != IT_SUCCESS || !found || error;
-		uv_async_send(&async->handle);
+		if (!async->cancelled) {
+			uv_async_send(&async->handle);
+		}
 	}
 
-	if (--async->ref == 0) {
-		delete async;
-	}
+	get_archive_entry_release(async);
 }
 
 void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
@@ -224,11 +340,13 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 	get_archive_entry_async* async = new get_archive_entry_async();
 	async->handle.data = async;
-	async->ref = 2;
+	async->ref = 3;
 
 	async->promise.Reset(ISOLATE, promise);
 	async->resolved = false;
 	async->aborted = false;
+	async->paused = false;
+	async->closing = false;
 
 	async->abst = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
 	if (is_relative(async->abst) || is_traversal(async->abst) || is_invalid(async->abst)) {
@@ -254,14 +372,19 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 	v8::Local<v8::Function> readable = info[0].As<v8::Function>();
 
 	// () => {}
-	v8::Local<v8::Function> func = v8::Function::New(
+	v8::Local<v8::Function> noop = v8::Function::New(
 		CONTEXT,
 		[](const v8::FunctionCallbackInfo<v8::Value>&) {}
 	).ToLocalChecked();
 
-	// const options: stream.ReadableOptions = { read: () => {} }
+	v8::Local<v8::External> data = v8::External::New(ISOLATE, async);
+	v8::Local<v8::Function> read_cb = v8::Function::New(CONTEXT, get_archive_entry_read, data).ToLocalChecked();
+	v8::Local<v8::Function> destroy_cb = v8::Function::New(CONTEXT, get_archive_entry_destroy, data).ToLocalChecked();
+
+	// const options: stream.ReadableOptions = { read, destroy }
 	v8::Local<v8::Object> options = v8::Object::New(ISOLATE);
-	options->Set(CONTEXT, to_string("read"), func);
+	options->Set(CONTEXT, to_string("read"), read_cb);
+	options->Set(CONTEXT, to_string("destroy"), destroy_cb);
 
 	v8::TryCatch try_catch(ISOLATE);
 
@@ -309,7 +432,7 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 		delete async;
 		return;
 	}
-	v8::Local<v8::Value> on_argv[2] = {to_string("error"), func};
+	v8::Local<v8::Value> on_argv[2] = {to_string("error"), noop};
 	if (on_val.As<v8::Function>()->Call(CONTEXT, reader, 2, on_argv).IsEmpty()) {
 		try_catch.Reset();
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
@@ -320,9 +443,11 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 	async->reader.Reset(ISOLATE, reader);
 	async->push.Reset(ISOLATE, push);
 
+	async->queued_bytes = 0;
 	async->size = -1;
 	async->done = false;
 	async->error = false;
+	async->cancelled = false;
 
 	uv_async_init(uv_default_loop(), &async->handle, get_archive_entry_callback);
 	std::thread(get_archive_entry_thread, async).detach();

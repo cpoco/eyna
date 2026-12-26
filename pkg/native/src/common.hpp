@@ -10,6 +10,7 @@
 #endif
 
 #include <atomic>
+#include <condition_variable>
 #include <filesystem>
 #include <fstream>
 #include <map>

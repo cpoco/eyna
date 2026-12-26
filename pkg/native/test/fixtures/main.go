@@ -111,6 +111,47 @@ func main() {
 
 		tarWrite(w, "./dir/dir/dir/dir/dir/", nil)
 	}
+
+	large := make([]byte, 10*1024*1024)
+	for i := range large {
+		large[i] = byte(i)
+	}
+
+	{
+		f, _ := os.Create("test_large.zip")
+		defer f.Close()
+
+		w := zipWriter(f)
+		defer w.Close()
+
+		zipWrite(w, "large.bin", large)
+	}
+
+	{
+		f, _ := os.Create("test_large.tgz")
+		defer f.Close()
+
+		gz := gzipWriter(f)
+		defer gz.Close()
+
+		w := tarWriter(gz)
+		defer w.Close()
+
+		tarWrite(w, "large.bin", large)
+	}
+
+	{
+		f, _ := os.Create("test_large.tzst")
+		defer f.Close()
+
+		zst := zstdWriter(f)
+		defer zst.Close()
+
+		w := tarWriter(zst)
+		defer w.Close()
+
+		tarWrite(w, "large.bin", large)
+	}
 }
 
 func zipWriter(w io.Writer) *zip.Writer {
@@ -132,6 +173,7 @@ func zipWrite(w *zip.Writer, path string, data []byte) {
 	if isDir {
 		header.SetMode(os.FileMode(0755 | os.ModeDir))
 	} else {
+		header.Method = zip.Deflate
 		header.SetMode(os.FileMode(0644))
 	}
 
