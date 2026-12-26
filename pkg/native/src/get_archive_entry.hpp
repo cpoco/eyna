@@ -209,7 +209,9 @@ void get_archive_entry_callback(uv_async_t* handle)
 
 static void get_archive_entry_read(const v8::FunctionCallbackInfo<v8::Value>& info)
 {
-	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(info.Data().As<v8::External>()->Value());
+	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(
+		info.Data().As<v8::External>()->Value(v8::kExternalPointerTypeTagDefault)
+	);
 	if (async->closing || async->aborted) {
 		return;
 	}
@@ -220,7 +222,9 @@ static void get_archive_entry_read(const v8::FunctionCallbackInfo<v8::Value>& in
 
 static void get_archive_entry_destroy(const v8::FunctionCallbackInfo<v8::Value>& info)
 {
-	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(info.Data().As<v8::External>()->Value());
+	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(
+		info.Data().As<v8::External>()->Value(v8::kExternalPointerTypeTagDefault)
+	);
 	if (!async->closing) {
 		async->aborted = true;
 		get_archive_entry_cancel(async);
@@ -377,7 +381,7 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 		[](const v8::FunctionCallbackInfo<v8::Value>&) {}
 	).ToLocalChecked();
 
-	v8::Local<v8::External> data = v8::External::New(ISOLATE, async);
+	v8::Local<v8::External> data = v8::External::New(ISOLATE, async, v8::kExternalPointerTypeTagDefault);
 	v8::Local<v8::Function> read_cb = v8::Function::New(CONTEXT, get_archive_entry_read, data).ToLocalChecked();
 	v8::Local<v8::Function> destroy_cb = v8::Function::New(CONTEXT, get_archive_entry_destroy, data).ToLocalChecked();
 
