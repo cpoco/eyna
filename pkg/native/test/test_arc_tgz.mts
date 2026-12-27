@@ -229,7 +229,9 @@ describe("archive (tgz)", () => {
 				"--import",
 				"tsx",
 				"-e",
-				`import * as native from "@eyna/native/lib/browser.ts"; await native.getArchiveEntry(${JSON.stringify(LARGE)}, "large.bin");`,
+				`import * as native from "@eyna/native/lib/browser.ts"; await native.getArchiveEntry(${
+					JSON.stringify(LARGE)
+				}, "large.bin");`,
 			],
 			{ timeout: 10_000 },
 		)
