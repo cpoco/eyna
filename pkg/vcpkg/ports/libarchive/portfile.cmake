@@ -1,11 +1,11 @@
 # SHA512
-# curl -L https://github.com/libarchive/libarchive/archive/v3.8.11.tar.gz | shasum -a 512
+# curl -L https://github.com/libarchive/libarchive/archive/v3.8.12.tar.gz | shasum -a 512
 
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO            libarchive/libarchive
-    REF             v3.8.11
-    SHA512          6dba1d8899865304dc848b1ed43cfd2ee0d546084e6bb9ab1d6f693b048e54886e7323e92f19e164ef183afc785f7696c4010b81e63fe951ea9f07a267079d2f
+    REF             v3.8.12
+    SHA512          43aafe6fb5cf74052fd0652b13063ab816297187ed09723de4801f962ea3dbbaa60d9d1c1b673760f59621a3e8b0a4ff7f5ac365c408c88f1c254372a7cf9981
 )
 
 vcpkg_cmake_configure(
