@@ -18,11 +18,11 @@ describe("archive (tar)", () => {
 
 		assert.equal(arc.s, 35n)
 		assert.equal(arc.d, 5)
-		assert.equal(arc.f, 4)
+		assert.equal(arc.f, 5)
 		assert.equal(arc.e, 0)
 
 		assert.equal(arc.henc, false)
-		assert.equal(arc.list.length, 9)
+		assert.equal(arc.list.length, 10)
 
 		assert.equal(arc.list[0].file_type, 1)
 		assert.equal(arc.list[0].full, "dir/")
@@ -79,34 +79,53 @@ describe("archive (tar)", () => {
 		assert.equal(arc.list[5].x?.opt, native.Opt.READONLY | native.Opt.ENTRY)
 
 		assert.equal(arc.list[6].file_type, 3)
-		assert.equal(arc.list[6].full, "file.txt")
+		assert.equal(arc.list[6].full, "empty.txt")
 		assert.equal(arc.list[6].link_type, 0)
 		assert.equal(arc.list[6].link, null)
-		assert.equal(arc.list[6].size, 8n)
+		assert.equal(arc.list[6].size, 0n)
 		assert.equal(arc.list[6].ctime, 0n)
 		assert.equal(arc.list[6].mtime, 1735689600_000000000n)
 		assert.equal(arc.list[6].x?.opt, native.Opt.READONLY | native.Opt.ENTRY)
 
 		assert.equal(arc.list[7].file_type, 3)
-		assert.equal(arc.list[7].full, "🍋")
+		assert.equal(arc.list[7].full, "file.txt")
 		assert.equal(arc.list[7].link_type, 0)
 		assert.equal(arc.list[7].link, null)
-		assert.equal(arc.list[7].size, 4n)
+		assert.equal(arc.list[7].size, 8n)
 		assert.equal(arc.list[7].ctime, 0n)
 		assert.equal(arc.list[7].mtime, 1735689600_000000000n)
 		assert.equal(arc.list[7].x?.opt, native.Opt.READONLY | native.Opt.ENTRY)
 
 		assert.equal(arc.list[8].file_type, 3)
-		assert.equal(arc.list[8].full, "🍋‍🟩")
+		assert.equal(arc.list[8].full, "🍋")
 		assert.equal(arc.list[8].link_type, 0)
 		assert.equal(arc.list[8].link, null)
-		assert.equal(arc.list[8].size, 11n)
+		assert.equal(arc.list[8].size, 4n)
 		assert.equal(arc.list[8].ctime, 0n)
 		assert.equal(arc.list[8].mtime, 1735689600_000000000n)
 		assert.equal(arc.list[8].x?.opt, native.Opt.READONLY | native.Opt.ENTRY)
+
+		assert.equal(arc.list[9].file_type, 3)
+		assert.equal(arc.list[9].full, "🍋‍🟩")
+		assert.equal(arc.list[9].link_type, 0)
+		assert.equal(arc.list[9].link, null)
+		assert.equal(arc.list[9].size, 11n)
+		assert.equal(arc.list[9].ctime, 0n)
+		assert.equal(arc.list[9].mtime, 1735689600_000000000n)
+		assert.equal(arc.list[9].x?.opt, native.Opt.READONLY | native.Opt.ENTRY)
 	})
 
 	it("getArchiveEntry でエントリ内容と seek 読み込みができる", async () => {
+		const entry0 = await native.getArchiveEntry(TAR, "empty.txt")
+		assert.equal(entry0.size, 0n)
+		const buf0 = await readStream(entry0.reader)
+		assert.equal(buf0.length, 0)
+
+		const entry0Seek = await native.getArchiveEntry(TAR, "empty.txt", 1n)
+		assert.equal(entry0Seek.size, 0n)
+		const buf0Seek = await readStream(entry0Seek.reader)
+		assert.equal(buf0Seek.length, 0)
+
 		const entry1 = await native.getArchiveEntry(TAR, "file.txt")
 		assert.equal(entry1.size, 8n)
 		const buf1 = await readStream(entry1.reader)
@@ -133,6 +152,19 @@ describe("archive (tar)", () => {
 		assert.equal(buf5.toString(), "🟩")
 	})
 
+	it("空アーカイブの getArchive は空の一覧を返す", async () => {
+		const EMPTY = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_empty.tar")
+		const arc = await native.getArchive(EMPTY, "", 10)
+
+		assert.equal(arc.s, 0n)
+		assert.equal(arc.d, 0)
+		assert.equal(arc.f, 0)
+		assert.equal(arc.e, 0)
+
+		assert.equal(arc.henc, false)
+		assert.equal(arc.list.length, 0)
+	})
+
 	it("エントリ名が ./ で始まるアーカイブを test.tar と同じように一覧・読み込みできる", async () => {
 		const DOT = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_dot.tar")
 
@@ -146,6 +178,9 @@ describe("archive (tar)", () => {
 			const entry = await native.getArchiveEntry(DOT, name)
 			assert.equal((await readStream(entry.reader)).toString(), name)
 		}
+		const empty = await native.getArchiveEntry(DOT, "empty.txt")
+		assert.equal(empty.size, 0n)
+		assert.equal((await readStream(empty.reader)).length, 0)
 	})
 
 	it("開けない・途中で読めないアーカイブの getArchive は e=1 になる", async () => {
@@ -156,8 +191,8 @@ describe("archive (tar)", () => {
 		await fs.rm(DIR, { recursive: true, force: true })
 		await fs.mkdir(DIR, { recursive: true })
 		await fs.writeFile(GARBAGE, "not an archive".repeat(100))
-		// 4 件目のヘッダー（5120 バイト目から）の途中で切る
-		await fs.writeFile(TRUNCATED, (await fs.readFile(TAR)).subarray(0, 5220))
+		// 4 件目のヘッダー（4608 バイト目から）の途中で切る
+		await fs.writeFile(TRUNCATED, (await fs.readFile(TAR)).subarray(0, 4708))
 
 		for (const [abst, length] of [[TAR + ".not-found", 0], [GARBAGE, 0], [TRUNCATED, 3]] as const) {
 			const arc = await native.getArchive(abst, "", 10)

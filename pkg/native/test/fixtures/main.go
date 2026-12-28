@@ -24,6 +24,7 @@ func main() {
 		zipWrite(w, "🍋", []byte("🍋"))
 		zipWrite(w, "🍋‍🟩", []byte("🍋‍🟩"))
 
+		zipWrite(w, "empty.txt", []byte{})
 		zipWrite(w, "file.txt", []byte("file.txt"))
 
 		zipWrite(w, "dir/", nil)
@@ -42,6 +43,7 @@ func main() {
 		tarWrite(w, "🍋", []byte("🍋"))
 		tarWrite(w, "🍋‍🟩", []byte("🍋‍🟩"))
 
+		tarWrite(w, "empty.txt", []byte{})
 		tarWrite(w, "file.txt", []byte("file.txt"))
 
 		tarWrite(w, "dir/", nil)
@@ -63,6 +65,7 @@ func main() {
 		tarWrite(w, "🍋", []byte("🍋"))
 		tarWrite(w, "🍋‍🟩", []byte("🍋‍🟩"))
 
+		tarWrite(w, "empty.txt", []byte{})
 		tarWrite(w, "file.txt", []byte("file.txt"))
 
 		tarWrite(w, "dir/", nil)
@@ -84,6 +87,7 @@ func main() {
 		tarWrite(w, "🍋", []byte("🍋"))
 		tarWrite(w, "🍋‍🟩", []byte("🍋‍🟩"))
 
+		tarWrite(w, "empty.txt", []byte{})
 		tarWrite(w, "file.txt", []byte("file.txt"))
 
 		tarWrite(w, "dir/", nil)
@@ -104,12 +108,51 @@ func main() {
 		tarWrite(w, "./🍋", []byte("🍋"))
 		tarWrite(w, "./🍋‍🟩", []byte("🍋‍🟩"))
 
+		tarWrite(w, "./empty.txt", []byte{})
 		tarWrite(w, "./file.txt", []byte("file.txt"))
 
 		tarWrite(w, "./dir/", nil)
 		tarWrite(w, "./dir/file.txt", []byte("dir/file.txt"))
 
 		tarWrite(w, "./dir/dir/dir/dir/dir/", nil)
+	}
+
+	{
+		f, _ := os.Create("test_empty.zip")
+		defer f.Close()
+
+		w := zipWriter(f)
+		defer w.Close()
+	}
+
+	{
+		f, _ := os.Create("test_empty.tar")
+		defer f.Close()
+
+		w := tarWriter(f)
+		defer w.Close()
+	}
+
+	{
+		f, _ := os.Create("test_empty.tgz")
+		defer f.Close()
+
+		gz := gzipWriter(f)
+		defer gz.Close()
+
+		w := tarWriter(gz)
+		defer w.Close()
+	}
+
+	{
+		f, _ := os.Create("test_empty.tzst")
+		defer f.Close()
+
+		zst := zstdWriter(f)
+		defer zst.Close()
+
+		w := tarWriter(zst)
+		defer w.Close()
 	}
 
 	large := make([]byte, 10*1024*1024)
