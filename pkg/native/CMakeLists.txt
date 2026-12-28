@@ -79,9 +79,7 @@ if(WIN32)
   target_link_libraries(${PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/../../cache/${NODE_RUNTIME_NAME}-${NODE_RUNTIME_VERSION}/win-x64/node.lib
     ${CMAKE_SOURCE_DIR}/../vcpkg/vcpkg_installed/${VCPKG_TRIPLET}/lib/archive.lib
-    ${CMAKE_SOURCE_DIR}/../vcpkg/vcpkg_installed/${VCPKG_TRIPLET}/lib/charset.lib
     ${CMAKE_SOURCE_DIR}/../vcpkg/vcpkg_installed/${VCPKG_TRIPLET}/lib/git2.lib
-    ${CMAKE_SOURCE_DIR}/../vcpkg/vcpkg_installed/${VCPKG_TRIPLET}/lib/iconv.lib
     ${CMAKE_SOURCE_DIR}/../vcpkg/vcpkg_installed/${VCPKG_TRIPLET}/lib/libzs.lib
     ${CMAKE_SOURCE_DIR}/../vcpkg/vcpkg_installed/${VCPKG_TRIPLET}/lib/lzma.lib
     ${CMAKE_SOURCE_DIR}/../vcpkg/vcpkg_installed/${VCPKG_TRIPLET}/lib/zstd.lib

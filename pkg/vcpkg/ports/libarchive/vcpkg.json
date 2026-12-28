@@ -8,7 +8,8 @@
 		},
 		{
 			"name": "libiconv",
-			"default-features": false
+			"default-features": false,
+			"platform": "osx"
 		},
 		{
 			"name": "liblzma",

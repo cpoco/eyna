@@ -11,6 +11,11 @@
 			"host": true
 		},
 		{
+			"name": "libiconv",
+			"default-features": false,
+			"platform": "osx"
+		},
+		{
 			"name": "zlib",
 			"default-features": false
 		}
