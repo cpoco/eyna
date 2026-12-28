@@ -186,4 +186,121 @@ describe("getGit", () => {
 			(err) => err === ERROR.INVALID_ARGUMENT,
 		)
 	})
+
+	it("git mv・通常 mv は RENAMED ではなく NEW と DELETED で判定される", async () => {
+		const RENAME_DIR = path.join(TEST, "git_rename")
+		await fs.rm(RENAME_DIR, { recursive: true, force: true })
+		try {
+			await native.createDirectory(path.join(RENAME_DIR, "ix_dir"))
+			await native.createDirectory(path.join(RENAME_DIR, "wt_dir"))
+			await fs.writeFile(path.join(RENAME_DIR, "ix_dir", "a.txt"), "same content for rename detection\n")
+			await fs.writeFile(path.join(RENAME_DIR, "wt_dir", "a.txt"), "same content for rename detection\n")
+			git(RENAME_DIR, "init", "-q")
+			git(RENAME_DIR, "add", "-A")
+			git(RENAME_DIR, "commit", "-q", "-m", "init")
+
+			git(RENAME_DIR, "mv", "ix_dir/a.txt", "ix_dir/b.txt")
+			await fs.rename(path.join(RENAME_DIR, "wt_dir", "a.txt"), path.join(RENAME_DIR, "wt_dir", "b.txt"))
+
+			const g = (await native.getGit(RENAME_DIR, RENAME_DIR, 1)).status
+			const GIT_STATUS_INDEX_RENAMED = 1 << 3
+			const GIT_STATUS_WORKDIR_RENAMED = 1 << 11
+
+			assert(has(g["ix_dir/b.txt"]!, native.Git.IX_NEW))
+			assert(!has(g["ix_dir/b.txt"]!, GIT_STATUS_INDEX_RENAMED))
+			assert(has(g["ix_dir"]!, native.Git.IX_NEW))
+			assert(has(g["ix_dir"]!, native.Git.IX_DELETED))
+			assert(!has(g["ix_dir"]!, GIT_STATUS_INDEX_RENAMED))
+
+			assert(has(g["wt_dir/b.txt"]!, native.Git.WT_NEW))
+			assert(!has(g["wt_dir/b.txt"]!, GIT_STATUS_WORKDIR_RENAMED))
+			assert(has(g["wt_dir"]!, native.Git.WT_NEW))
+			assert(has(g["wt_dir"]!, native.Git.WT_DELETED))
+			assert(!has(g["wt_dir"]!, GIT_STATUS_WORKDIR_RENAMED))
+		}
+		finally {
+			await fs.rm(RENAME_DIR, { recursive: true, force: true })
+		}
+	})
+
+	it("IX_MODIFIED の判定と親ディレクトリへのステータス伝播・IGNORED 除外が正しく動作する", async () => {
+		const PROP_DIR = path.join(TEST, "git_propagate")
+		await fs.rm(PROP_DIR, { recursive: true, force: true })
+		try {
+			await native.createDirectory(path.join(PROP_DIR, "mod_dir"))
+			await native.createDirectory(path.join(PROP_DIR, "ign_dir"))
+			await fs.writeFile(path.join(PROP_DIR, ".gitignore"), "ign_dir/ignored.txt\n")
+			await fs.writeFile(path.join(PROP_DIR, "mod_dir", "a.txt"), "a")
+			await fs.writeFile(path.join(PROP_DIR, "ign_dir", "tracked.txt"), "a")
+			git(PROP_DIR, "init", "-q")
+			git(PROP_DIR, "add", "-A")
+			git(PROP_DIR, "commit", "-q", "-m", "init")
+
+			await fs.writeFile(path.join(PROP_DIR, "mod_dir", "a.txt"), "b")
+			git(PROP_DIR, "add", "mod_dir/a.txt")
+			await fs.writeFile(path.join(PROP_DIR, "ign_dir", "ignored.txt"), "a")
+
+			const g = (await native.getGit(PROP_DIR, PROP_DIR, 1)).status
+			assert(has(g["mod_dir/a.txt"]!, native.Git.IX_MODIFIED))
+			assert(has(g["mod_dir"]!, native.Git.IX_MODIFIED))
+			assert(has(g["ign_dir/ignored.txt"]!, native.Git.IGNORED))
+			assert.equal(g["ign_dir"], 0)
+		}
+		finally {
+			await fs.rm(PROP_DIR, { recursive: true, force: true })
+		}
+	})
+
+	it("マージ競合時に CONFLICTED が判定される", async () => {
+		const CONFLICT_DIR = path.join(TEST, "git_conflict")
+		await fs.rm(CONFLICT_DIR, { recursive: true, force: true })
+		try {
+			await native.createDirectory(CONFLICT_DIR)
+			await fs.writeFile(path.join(CONFLICT_DIR, "conflict.txt"), "base\n")
+			git(CONFLICT_DIR, "init", "-q")
+			git(CONFLICT_DIR, "add", "-A")
+			git(CONFLICT_DIR, "commit", "-q", "-m", "init")
+
+			git(CONFLICT_DIR, "checkout", "-q", "-b", "other")
+			await fs.writeFile(path.join(CONFLICT_DIR, "conflict.txt"), "other\n")
+			git(CONFLICT_DIR, "add", "conflict.txt")
+			git(CONFLICT_DIR, "commit", "-q", "-m", "other")
+
+			git(CONFLICT_DIR, "checkout", "-q", "-")
+			await fs.writeFile(path.join(CONFLICT_DIR, "conflict.txt"), "main\n")
+			git(CONFLICT_DIR, "add", "conflict.txt")
+			git(CONFLICT_DIR, "commit", "-q", "-m", "main")
+
+			try {
+				git(CONFLICT_DIR, "merge", "other")
+			}
+			catch {
+				// 競合による非ゼロ終了は想定通り
+			}
+
+			const g = (await native.getGit(CONFLICT_DIR, CONFLICT_DIR, 0)).status
+			assert(has(g["conflict.txt"]!, native.Git.CONFLICTED))
+		}
+		finally {
+			await fs.rm(CONFLICT_DIR, { recursive: true, force: true })
+		}
+	})
+
+	it("初期コミット前（unborn branch）でも brch とステータスを取得できる", async () => {
+		const UNBORN_DIR = path.join(TEST, "git_unborn")
+		await fs.rm(UNBORN_DIR, { recursive: true, force: true })
+		try {
+			await native.createDirectory(UNBORN_DIR)
+			git(UNBORN_DIR, "init", "-q")
+			await fs.writeFile(path.join(UNBORN_DIR, "untracked.txt"), "a")
+
+			const info = await native.getGit(UNBORN_DIR, UNBORN_DIR, 0)
+			assert.equal(info.wdir, UNBORN_DIR)
+			assert(info.brch.startsWith("refs/heads/"))
+			assert(has(info.status["untracked.txt"]!, native.Git.WT_NEW))
+		}
+		finally {
+			await fs.rm(UNBORN_DIR, { recursive: true, force: true })
+		}
+	})
 })
