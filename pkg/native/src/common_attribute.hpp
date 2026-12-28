@@ -65,12 +65,12 @@ enum GIT : unsigned int {
 	GIT_IX_DELETED     = GIT_STATUS_INDEX_DELETED,
 //	GIT_IX_RENAMED     = GIT_STATUS_INDEX_RENAMED,
 	GIT_IX_TYPECHANGE  = GIT_STATUS_INDEX_TYPECHANGE,
-	GIT_WT_NEW         = GIT_STATUS_WT_NEW,
-	GIT_WT_MODIFIED    = GIT_STATUS_WT_MODIFIED,
-	GIT_WT_DELETED     = GIT_STATUS_WT_DELETED,
-	GIT_WT_TYPECHANGE  = GIT_STATUS_WT_TYPECHANGE,
-//	GIT_WT_RENAMED     = GIT_STATUS_WT_RENAMED,
-	GIT_WT_UNREADABLE  = GIT_STATUS_WT_UNREADABLE,
+	GIT_WT_NEW         = GIT_STATUS_WORKDIR_NEW,
+	GIT_WT_MODIFIED    = GIT_STATUS_WORKDIR_MODIFIED,
+	GIT_WT_DELETED     = GIT_STATUS_WORKDIR_DELETED,
+	GIT_WT_TYPECHANGE  = GIT_STATUS_WORKDIR_TYPECHANGE,
+//	GIT_WT_RENAMED     = GIT_STATUS_WORKDIR_RENAMED,
+	GIT_WT_UNREADABLE  = GIT_STATUS_WORKDIR_UNREADABLE,
 	GIT_IGNORED        = GIT_STATUS_IGNORED,
 	GIT_CONFLICTED     = GIT_STATUS_CONFLICTED,
 	GIT_INTERNAL       = 1u << 20,
@@ -411,14 +411,14 @@ void git_load_status(_git& git, const std::filesystem::path& abst)
 	git_status_options opts = {};
 	opts.version = GIT_STATUS_OPTIONS_VERSION;
 	opts.show = GIT_STATUS_SHOW_INDEX_AND_WORKDIR;
-	opts.flags = GIT_STATUS_OPT_INCLUDE_UNTRACKED
-	           | GIT_STATUS_OPT_INCLUDE_IGNORED
-	           | GIT_STATUS_OPT_EXCLUDE_SUBMODULES
-	           | GIT_STATUS_OPT_RECURSE_UNTRACKED_DIRS
-	           | GIT_STATUS_OPT_DISABLE_PATHSPEC_MATCH
-	           // | GIT_STATUS_OPT_RENAMES_HEAD_TO_INDEX
-	           // | GIT_STATUS_OPT_RENAMES_INDEX_TO_WORKDIR
-	           | GIT_STATUS_OPT_NO_REFRESH;
+	opts.flags = GIT_STATUS_INCLUDE_UNTRACKED
+	           | GIT_STATUS_INCLUDE_IGNORED
+	           | GIT_STATUS_EXCLUDE_SUBMODULES
+	           | GIT_STATUS_RECURSE_UNTRACKED_DIRS
+	           | GIT_STATUS_DISABLE_PATHSPEC_MATCH
+	           | GIT_STATUS_NO_RELOAD_INDEX;
+	opts.update_index = GIT_INDEX_UPDATE_NONE;
+	opts.renames = GIT_STATUS_RENAMES_NONE;
 
 	std::basic_string<char> spec;
 	char* specs[] = { nullptr };
@@ -429,12 +429,12 @@ void git_load_status(_git& git, const std::filesystem::path& abst)
 		opts.pathspec.count = 1;
 	}
 
-	git_status_list* list = nullptr;
-	if (git_status_list_new(&list, git.repo, &opts) != 0) {
+	git_status* list = nullptr;
+	if (git_status_workdir(&list, git.repo, &opts) != 0) {
 		return;
 	}
 
-	const size_t count = git_status_list_entrycount(list);
+	const size_t count = git_status_entrycount(list);
 	git.status.reserve(count);
 	for (size_t i = 0; i < count; i++) {
 		const git_status_entry* entry = git_status_byindex(list, i);
@@ -459,7 +459,7 @@ void git_load_status(_git& git, const std::filesystem::path& abst)
 		}
 	}
 
-	git_status_list_free(list);
+	git_status_free(list);
 }
 
 void attribute(_attribute& attr, _git* git)
