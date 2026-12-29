@@ -1,7 +1,5 @@
 /// <reference types="./_type.d.ts" />
 
-import { type Readable } from "node:stream"
-
 declare namespace Native {
 	// check
 	function compare(abstract_file1: string, abstract_file2: string): Promise<boolean>
@@ -15,7 +13,6 @@ declare namespace Native {
 	// get
 	function getArchive(abstract: string, base: string, depth: number): Promise<Type.Archive>
 	function getArchiveEntry(
-		stream: typeof Readable,
 		abstract: string,
 		path: string,
 		seek: bigint,

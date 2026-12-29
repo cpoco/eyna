@@ -1,7 +1,5 @@
 export * from "./_type"
 
-import { Readable } from "node:stream"
-
 import { requireNative } from "./_require"
 import * as Type from "./_type"
 
@@ -40,7 +38,7 @@ export function getArchiveEntry(
 	path: string,
 	seek: bigint = 0n,
 ): Promise<Type.ArchiveReader> {
-	return native.getArchiveEntry(Readable, abstract, path, seek)
+	return native.getArchiveEntry(abstract, path, seek)
 }
 
 export function getAttribute(abstract: string, base: string = ""): Promise<Type.Attributes> {

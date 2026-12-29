@@ -34,6 +34,7 @@ void init(v8::Local<v8::Object> exports, v8::Local<v8::Value> module, void* cont
 	node::AddEnvironmentCleanupHook(ISOLATE, cleanup, NULL);
 
 	git_libgit2_init();
+	get_archive_entry_init(module);
 
 	#if OS_WIN64
 		setlocale(LC_CTYPE, ".UTF-8");

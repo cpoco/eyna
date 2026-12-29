@@ -1,7 +1,5 @@
 /// <reference types="../types/_type.d.ts" />
 
-import { type Readable } from "node:stream"
-
 export function compare(abstract_file1: string, abstract_file2: string): Promise<boolean>
 export function copy(abstract_src: string, abstract_dst: string): Promise<void>
 export function createDirectory(abstract: string): Promise<void>
@@ -10,7 +8,6 @@ export function createSymlink(abstract_link: string, abstract_trgt: string): Pro
 export function exists(abstract: string): Promise<boolean>
 export function getArchive(abstract: string, base: string, depth: number): Promise<Type.Archive>
 export function getArchiveEntry(
-	stream: typeof Readable,
 	abstract: string,
 	path: string,
 	seek: bigint,

@@ -245,42 +245,11 @@ describe("archive (tar)", () => {
 		}
 
 		const raw = requireNative()
-		for (const badStream of [() => {}, class {}]) {
+		for (const args of [[TAR, "file.txt"], [TAR, "file.txt", 0], [123, "file.txt", 0n], [TAR, 123, 0n]] as const) {
 			await assert.rejects(
-				async () => await raw.getArchiveEntry(badStream as never, TAR, "file.txt", 0n),
+				async () => await (raw.getArchiveEntry as (...a: readonly unknown[]) => Promise<unknown>)(...args),
 				(err) => err === ERROR.INVALID_ARGUMENT,
 			)
-		}
-	})
-
-	it("reader.push が例外を送出してもクラッシュせず uncaughtException として通知される", async () => {
-		const raw = requireNative()
-		const boom = new Error("push failed")
-		let pushCalls = 0
-
-		class ThrowingStream {
-			pause() {}
-			on() {}
-			push() {
-				pushCalls++
-				throw boom
-			}
-		}
-
-		const prev = process.listeners("uncaughtException")
-		process.removeAllListeners("uncaughtException")
-		try {
-			const caught = await new Promise<unknown>((resolve, reject) => {
-				process.once("uncaughtException", resolve)
-				raw.getArchiveEntry(ThrowingStream as never, TAR, "file.txt", 0n).catch(reject)
-			})
-			assert.equal(caught, boom)
-			assert.equal(pushCalls, 1)
-		}
-		finally {
-			for (const listener of prev) {
-				process.on("uncaughtException", listener)
-			}
 		}
 	})
 })
