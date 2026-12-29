@@ -300,7 +300,10 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 				if (r == ARCHIVE_EOF) {
 					break;
 				}
-				else if (r == ARCHIVE_FAILED || r == ARCHIVE_FATAL) {
+				else if (r == ARCHIVE_RETRY) {
+					continue;
+				}
+				else if (r != ARCHIVE_OK && r != ARCHIVE_WARN) {
 					error = true;
 					break;
 				}

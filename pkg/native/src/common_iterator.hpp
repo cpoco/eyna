@@ -55,11 +55,18 @@ int archive_iterator(const std::filesystem::path& path, const archive_iterator_c
 			if (next == ARCHIVE_EOF) {
 				return IT_SUCCESS;
 			}
-			else if (next == ARCHIVE_FAILED || next == ARCHIVE_FATAL) {
+			else if (next == ARCHIVE_RETRY) {
+				continue;
+			}
+			else if (next != ARCHIVE_OK && next != ARCHIVE_WARN) {
 				int enc = archive_read_has_encrypted_entries(a.get());
 				if (enc == 1) {
 					return IT_HEADER_ENCRYPTED;
 				}
+				return IT_READ_FAILURE;
+			}
+
+			if (entry == nullptr) {
 				return IT_READ_FAILURE;
 			}
 
