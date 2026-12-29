@@ -26,8 +26,8 @@ export const MULTI_EXTE = [
 export const ARCHIVE_EXTE = /^\.(7z|rar|tar|tar.gz|tgz|tar.xz|txz|tzst|tar.zst|zip)$/i
 
 export const VIEWER_SIZE_LIMIT = 100_000_000n
-export const VIEWER_MEDIA_EXTE = /^\.(gif|jpe?g|png|webp|mp3|m4a|ogg|wave?|mp4|webm)$/i
-export const VIEWER_IMAGE_EXTE = /^\.(gif|jpe?g|png|webp)$/i
+export const VIEWER_MEDIA_EXTE = /^\.(avif|gif|jpe?g|png|webp|mp3|m4a|ogg|wave?|mp4|webm)$/i
+export const VIEWER_IMAGE_EXTE = /^\.(avif|gif|jpe?g|png|webp)$/i
 export const VIEWER_AUDIO_EXTE = /^\.(mp3|m4a|ogg|wave?)$/i
 export const VIEWER_VIDEO_EXTE = /^\.(mp4|webm)$/i
 export const VIEWER_PDF_EXTE = /^\.pdf$/i

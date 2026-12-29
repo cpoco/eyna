@@ -21,7 +21,7 @@ Windows と Mac で同じファイラーを使いたかったので作りまし�
 - 正規表現による再帰検索
 - ビューア
   - アーカイブ (7z / rar / tar / tar.gz / tgz / tar.xz / txz / tar.zst / zip)
-  - 画像 (gif / jpg / jpeg / png / webp)
+  - 画像 (avif / gif / jpg / jpeg / png / webp)
   - 音声 (mp3 / m4a / ogg / wav / wave)
   - 動画 (mp4 / webm)
   - テキスト
