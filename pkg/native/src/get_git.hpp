@@ -12,7 +12,7 @@ struct get_git_work
 	std::filesystem::path abst; // generic_path
 	std::filesystem::path base; // generic_path
 	int32_t dp;
-	_string_t pt;
+	std::optional<_regex_t> re;
 	std::filesystem::path wdir; // generic_path
 	std::basic_string<char> brch;
 	std::vector<std::pair<std::filesystem::path, unsigned int>> v; // generic_path, git
@@ -44,7 +44,7 @@ static void get_git(get_git_work* work, const std::filesystem::path& wd, int32_t
 					attribute(attr, git);
 				}
 
-				if (work->pt.empty() || std::regex_search(generic_path(attr.full.lexically_relative(work->abst)).c_str(), _regex_t(work->pt))) {
+				if (!work->re || std::regex_search(generic_path(attr.full.lexically_relative(work->abst)).c_str(), *work->re)) {
 					work->v.push_back({ attr.full, attr.git });
 				}
 
@@ -197,10 +197,17 @@ void get_git(const v8::FunctionCallbackInfo<v8::Value>& info)
 	}
 
 	if (info[3]->IsNull()) {
-		work->pt = V("");
+		work->re.reset();
 	}
 	else if (info[3]->IsRegExp()) {
-		work->pt = to_string<_char_t>(info[3].As<v8::RegExp>()->GetSource());
+		try {
+			work->re.emplace(to_string<_char_t>(info[3].As<v8::RegExp>()->GetSource()));
+		}
+		catch (const std::regex_error&) {
+			promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+			delete work;
+			return;
+		}
 	}
 
 	work->wdir.clear();

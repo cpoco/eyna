@@ -6,7 +6,7 @@ import { before, describe, it } from "node:test"
 
 import * as native from "@eyna/native/lib/browser.ts"
 
-import { TEST } from "./_util.mts"
+import { ERROR, TEST } from "./_util.mts"
 
 describe("getDirectory (regexp)", () => {
 	const DIR = path.join(TEST, "regexp")
@@ -86,5 +86,12 @@ describe("getDirectory (regexp)", () => {
 		assert.equal(d.d, 1)
 		assert.equal(d.f, 3)
 		assert.equal(d.e, 0)
+	})
+
+	it("std::regex 非対応の正規表現は INVALID_ARGUMENT エラーになる", async () => {
+		await assert.rejects(
+			async () => await native.getDirectory(DIR, "", native.Sort.DepthFirst, 1, /(?<name>a)/),
+			(err) => err === ERROR.INVALID_ARGUMENT,
+		)
 	})
 })

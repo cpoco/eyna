@@ -303,4 +303,11 @@ describe("getGit", () => {
 			await fs.rm(UNBORN_DIR, { recursive: true, force: true })
 		}
 	})
+
+	it("std::regex 非対応の正規表現は INVALID_ARGUMENT エラーになる", async () => {
+		await assert.rejects(
+			async () => await native.getGit(DIR, "", 1, /(?<name>a)/),
+			(err) => err === ERROR.INVALID_ARGUMENT,
+		)
+	})
 })

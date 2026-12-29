@@ -13,7 +13,7 @@ struct get_directory_work
 	std::filesystem::path base; // generic_path
 	int32_t sort;
 	int32_t dp;
-	_string_t pt;
+	std::optional<_regex_t> re;
 	std::vector<_attribute> v;
 	int64_t s; // size
 	int32_t d; // directory count
@@ -51,7 +51,7 @@ static void get_directory(get_directory_work* work, const std::filesystem::path&
 				attr.full = path;
 				attribute(attr);
 
-				if (work->sort == SORT_DEPTH_FIRST && (work->pt.empty() || std::regex_search(generic_path(attr.full.lexically_relative(work->abst)).c_str(), _regex_t(work->pt)))) {
+				if (work->sort == SORT_DEPTH_FIRST && (!work->re || std::regex_search(generic_path(attr.full.lexically_relative(work->abst)).c_str(), *work->re))) {
 					work->v.push_back(attr);
 				}
 
@@ -61,7 +61,7 @@ static void get_directory(get_directory_work* work, const std::filesystem::path&
 					}
 				}
 
-				if (work->sort == SORT_SHALLOW_FIRST && (work->pt.empty() || std::regex_search(generic_path(attr.full.lexically_relative(work->abst)).c_str(), _regex_t(work->pt)))) {
+				if (work->sort == SORT_SHALLOW_FIRST && (!work->re || std::regex_search(generic_path(attr.full.lexically_relative(work->abst)).c_str(), *work->re))) {
 					work->v.push_back(attr);
 				}
 			}
@@ -175,10 +175,17 @@ void get_directory(const v8::FunctionCallbackInfo<v8::Value>& info)
 	}
 
 	if (info[4]->IsNull()) {
-		work->pt = V("");
+		work->re.reset();
 	}
 	else if (info[4]->IsRegExp()) {
-		work->pt = to_string<_char_t>(info[4].As<v8::RegExp>()->GetSource());
+		try {
+			work->re.emplace(to_string<_char_t>(info[4].As<v8::RegExp>()->GetSource()));
+		}
+		catch (const std::regex_error&) {
+			promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
+			delete work;
+			return;
+		}
 	}
 
 	work->v.clear();
