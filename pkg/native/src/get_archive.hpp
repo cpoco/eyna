@@ -48,28 +48,16 @@ static void get_archive_async(uv_work_t* req)
 					}
 					if (ent.depth == i) {
 						// found entry
-						auto [_, add] = work->m.insert_or_assign(std::move(p), ent);
-						if (add) {
-							if (ent.file_type == FILE_TYPE::FILE_TYPE_DIRECTORY) {
-								work->d++;
-							}
-							else if (ent.file_type == FILE_TYPE::FILE_TYPE_FILE || ent.file_type == FILE_TYPE::FILE_TYPE_LINK) {
-								work->f++;
-								work->s += ent.size;
-							}
-						}
+						work->m.insert_or_assign(std::move(p), ent);
 					}
 					else {
 						// not found directory
-						auto [_, add] = work->m.try_emplace(std::move(p), _entry{
+						work->m.try_emplace(std::move(p), _entry{
 							.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY,
 							.full      = p,
 							.opt       = OPT_READONLY | OPT_ENTRY | OPT_IMPLICIT,
 							.depth     = i,
 						});
-						if (add) {
-							work->d++;
-						}
 					}
 				}
 			}
@@ -79,6 +67,16 @@ static void get_archive_async(uv_work_t* req)
 			return IT_CB_NEXT;
 		}
 	);
+
+	for (const auto& [_, ent] : work->m) {
+		if (ent.file_type == FILE_TYPE::FILE_TYPE_DIRECTORY) {
+			work->d++;
+		}
+		else if (ent.file_type == FILE_TYPE::FILE_TYPE_FILE || ent.file_type == FILE_TYPE::FILE_TYPE_LINK) {
+			work->f++;
+			work->s += ent.size;
+		}
+	}
 
 	if (it == IT_HEADER_ENCRYPTED) {
 		work->henc = true;
