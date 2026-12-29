@@ -85,7 +85,7 @@ public:
 
 		_data* data = static_cast<_data*>(_event->data);
 
-		if (_event != data->event || _filename == nullptr) {
+		if (_event != data->event || _status < 0 || _filename == nullptr) {
 			return;
 		}
 
