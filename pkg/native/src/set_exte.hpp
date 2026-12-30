@@ -20,7 +20,12 @@ void set_exte(const v8::FunctionCallbackInfo<v8::Value>& info)
 			ISOLATE->ThrowException(to_string(ERROR_INVALID_ARGUMENT));
 			return;
 		}
-		exte.push_back(to_string<_char_t>(info[i].As<v8::String>()));
+		v8::Local<v8::String> str = info[i].As<v8::String>();
+		if (str->Length() == 0) {
+			ISOLATE->ThrowException(to_string(ERROR_INVALID_ARGUMENT));
+			return;
+		}
+		exte.push_back(to_string<_char_t>(str));
 	}
 
 	multi_exte.swap(exte);

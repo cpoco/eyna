@@ -581,7 +581,7 @@ inline bool indexof(int* index, const _string_t& str, const _string_t& suf)
 	size_t str_len = str.length();
 	size_t suf_len = suf.length();
 
-	if (str_len < suf_len) {
+	if (suf_len == 0 || str_len < suf_len) {
 		return false;
 	}
 

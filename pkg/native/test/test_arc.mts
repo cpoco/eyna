@@ -83,9 +83,17 @@ describe("setExte", () => {
 		assert.equal(txz[0].size, 0n)
 	})
 
-	it("非文字列引数や 100 件超過は INVALID_ARGUMENT 例外になる", () => {
+	it("非文字列引数・空文字列・100 件超過は INVALID_ARGUMENT 例外になる", () => {
 		assert.throws(
 			() => (native.setExte as (...args: unknown[]) => void)(".tar.gz", 123),
+			(err) => err === ERROR.INVALID_ARGUMENT,
+		)
+		assert.throws(
+			() => native.setExte(""),
+			(err) => err === ERROR.INVALID_ARGUMENT,
+		)
+		assert.throws(
+			() => native.setExte(".tar.gz", ""),
 			(err) => err === ERROR.INVALID_ARGUMENT,
 		)
 		assert.throws(
