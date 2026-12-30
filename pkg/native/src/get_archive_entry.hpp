@@ -341,6 +341,13 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 		async->abst,
 		[&](struct archive* a, struct archive_entry* entry) -> int
 		{
+			{
+				std::lock_guard<std::mutex> lock(async->mtx);
+				if (async->cancelled) {
+					return IT_CB_STOP;
+				}
+			}
+
 			_entry ent;
 			populate_entry(ent, entry);
 
