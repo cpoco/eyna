@@ -134,12 +134,22 @@ std::basic_string<char> to_string<char>(const v8::Local<v8::String>& str)
 
 v8::Local<v8::String> to_string(const std::basic_string<wchar_t>& str)
 {
-	return v8::String::NewFromTwoByte(ISOLATE, reinterpret_cast<const uint16_t*>(str.c_str())).ToLocalChecked();
+	return v8::String::NewFromTwoByte(
+		ISOLATE,
+		reinterpret_cast<const uint16_t*>(str.data()),
+		v8::NewStringType::kNormal,
+		static_cast<int>(str.size())
+	).ToLocalChecked();
 }
 
 v8::Local<v8::String> to_string(const std::basic_string<char>& str)
 {
-	return v8::String::NewFromUtf8(ISOLATE, str.c_str()).ToLocalChecked();
+	return v8::String::NewFromUtf8(
+		ISOLATE,
+		str.data(),
+		v8::NewStringType::kNormal,
+		static_cast<int>(str.size())
+	).ToLocalChecked();
 }
 
 int raw_exists(const std::filesystem::path& path)
