@@ -82,6 +82,7 @@ public:
 	{
 		v8::HandleScope _(ISOLATE);
 		callback_scope _c;
+		v8::TryCatch try_catch(ISOLATE);
 
 		_data* data = static_cast<_data*>(_event->data);
 
@@ -102,7 +103,11 @@ public:
 			v8::Number::New(ISOLATE, depth),
 			to_string(generic_path(data->path / filename))
 		};
-		data->callback.Get(ISOLATE)->Call(CONTEXT, v8::Undefined(ISOLATE), argc, argv);
+		(void)data->callback.Get(ISOLATE)->Call(CONTEXT, v8::Undefined(ISOLATE), argc, argv);
+
+		if (try_catch.HasCaught()) {
+			node::FatalException(ISOLATE, try_catch);
+		}
 	}
 
 	// uv_close_cb

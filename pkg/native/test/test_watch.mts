@@ -1,6 +1,7 @@
 // node --import tsx --test pkg/native/test/test_watch.mts
 
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import path from "node:path/posix"
 import { describe, it } from "node:test"
 import timers from "node:timers/promises"
@@ -71,5 +72,47 @@ describe("watch", () => {
 	it("存在しないパスの監視は false を返す", () => {
 		const notExist = path.join(TEST, "watch-not-exist")
 		assert.equal(native.watch(ID, notExist, () => {}), false)
+	})
+
+	it("コールバックが例外を送出しても uncaughtException として通知される", async () => {
+		const DIR = path.join(TEST, "watch-throw")
+
+		if (await native.exists(DIR)) {
+			await native.moveToTrash(DIR)
+		}
+		await native.createDirectory(DIR)
+		try {
+			const script = `
+import path from "node:path/posix"
+import * as native from "@eyna/native/lib/browser.ts"
+
+const dir = ${JSON.stringify(DIR)}
+let caught = false
+process.on("uncaughtException", (err) => {
+	if (err instanceof Error && err.message === "watch-callback-error") {
+		caught = true
+		native.unwatch(1)
+	}
+})
+native.watch(1, dir, () => {
+	throw new Error("watch-callback-error")
+})
+await native.createFile(path.join(dir, "trigger"))
+setTimeout(() => {
+	native.unwatch(1)
+	process.exit(caught ? 0 : 1)
+}, 1000)
+`
+			execFileSync(
+				process.execPath,
+				["--import", "tsx", "-e", script],
+				{ timeout: 10_000 },
+			)
+		}
+		finally {
+			if (await native.exists(DIR)) {
+				await native.moveToTrash(DIR)
+			}
+		}
 	})
 })
