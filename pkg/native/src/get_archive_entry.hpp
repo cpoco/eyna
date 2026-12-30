@@ -7,36 +7,68 @@ constexpr size_t ARCHIVE_ENTRY_MAX_QUEUE_BYTES = BLOCK_SIZE * 16;
 
 struct get_archive_entry_async
 {
-	uv_async_t handle;
-	std::atomic<int> ref;
+	uv_async_t handle = {};
+	std::atomic<int> ref{4};
 
 	v8::Global<v8::Promise::Resolver> promise;
-	bool ready;
-	bool resolved;
-	bool aborted;
-	bool paused;
-	bool closing;
+	bool ready = false;
+	bool resolved = false;
+	bool started = false;
+	bool aborted = false;
+	bool paused = false;
+	bool closing = false;
 	v8::Global<v8::Object> reader; // stream.Readable
 	v8::Global<v8::Function> push; // reader.push
 
 	std::filesystem::path abst; // generic_path
 	std::filesystem::path path; // generic_path
-	int64_t seek;
+	int64_t seek = 0;
 
 	std::mutex mtx;
 	std::condition_variable cv;
 	std::deque<std::vector<uint8_t>> queue;
-	size_t queued_bytes;
-	int64_t size;
-	bool done;
-	bool error;
-	bool cancelled;
+	size_t queued_bytes = 0;
+	int64_t size = -1;
+	bool done = false;
+	bool error = false;
+	bool cancelled = false;
+
+	std::thread thread;
+	std::atomic<bool> thread_done{false};
 };
+
+static std::set<get_archive_entry_async*> archive_entry_set;
+static std::vector<get_archive_entry_async*> archive_entry_threads;
+static v8::Global<v8::Function> archive_entry_readable;
 
 static void get_archive_entry_release(get_archive_entry_async* async)
 {
 	if (--async->ref == 0) {
 		delete async;
+	}
+}
+
+static void get_archive_entry_join(get_archive_entry_async* async)
+{
+	if (async->thread.joinable()) {
+		async->thread.join();
+	}
+	get_archive_entry_release(async);
+}
+
+static void get_archive_entry_reap()
+{
+	size_t i = 0;
+	while (i < archive_entry_threads.size()) {
+		get_archive_entry_async* async = archive_entry_threads[i];
+		if (async->thread_done.load(std::memory_order_acquire)) {
+			archive_entry_threads[i] = archive_entry_threads.back();
+			archive_entry_threads.pop_back();
+			get_archive_entry_join(async);
+		}
+		else {
+			i++;
+		}
 	}
 }
 
@@ -66,10 +98,8 @@ void get_archive_entry_close(uv_handle_t* handle)
 	async->reader.SetWeak(async, get_archive_entry_weak, v8::WeakCallbackType::kParameter);
 
 	get_archive_entry_release(async);
+	get_archive_entry_reap();
 }
-
-static std::set<get_archive_entry_async*> archive_entry_set;
-static v8::Global<v8::Function> archive_entry_readable;
 
 void get_archive_entry_init(v8::Local<v8::Value> module)
 {
@@ -118,13 +148,23 @@ static void get_archive_entry_close_handle(get_archive_entry_async* async)
 	}
 }
 
+static void get_archive_entry_abort(get_archive_entry_async* async)
+{
+	async->aborted = true;
+	get_archive_entry_cancel(async);
+	get_archive_entry_close_handle(async);
+}
+
 void get_archive_entry_cleanup()
 {
 	while (!archive_entry_set.empty()) {
-		get_archive_entry_async* async = *archive_entry_set.begin();
-		async->aborted = true;
+		get_archive_entry_abort(*archive_entry_set.begin());
+	}
+	while (!archive_entry_threads.empty()) {
+		get_archive_entry_async* async = archive_entry_threads.back();
+		archive_entry_threads.pop_back();
 		get_archive_entry_cancel(async);
-		get_archive_entry_close_handle(async);
+		get_archive_entry_join(async);
 	}
 	archive_entry_readable.Reset();
 }
@@ -138,17 +178,15 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 	v8::Local<v8::Object> stream = async->reader.Get(ISOLATE);
 	v8::Local<v8::Function> push = async->push.Get(ISOLATE);
 
-	int64_t size = -1;
-	bool done = false;
-	bool error = false;
-	{
-		std::lock_guard<std::mutex> lock(async->mtx);
-		size = async->size;
-		done = async->done;
-		error = async->error;
-	}
-
 	if (!async->resolved) {
+		int64_t size = -1;
+		bool done = false;
+		{
+			std::lock_guard<std::mutex> lock(async->mtx);
+			size = async->size;
+			done = async->done;
+		}
+
 		if (0 <= size) {
 			async->resolved = true;
 
@@ -188,9 +226,7 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 			block.size()
 		).ToLocal(&chunk))
 		{
-			async->aborted = true;
-			get_archive_entry_cancel(async);
-			get_archive_entry_close_handle(async);
+			get_archive_entry_abort(async);
 			return;
 		}
 
@@ -198,9 +234,7 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 		v8::Local<v8::Value> argv[1] = {chunk};
 		v8::Local<v8::Value> ret;
 		if (!push->Call(CONTEXT, stream, 1, argv).ToLocal(&ret)) {
-			async->aborted = true;
-			get_archive_entry_cancel(async);
-			get_archive_entry_close_handle(async);
+			get_archive_entry_abort(async);
 			return;
 		}
 
@@ -215,6 +249,8 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 	}
 
 	bool empty = false;
+	bool done = false;
+	bool error = false;
 	{
 		std::lock_guard<std::mutex> lock(async->mtx);
 		empty = async->queue.empty();
@@ -232,6 +268,10 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 				}
 			}
 			else {
+				if (!async->started) {
+					uv_unref((uv_handle_t*)&async->handle);
+					return;
+				}
 				// reader.destroy("failed")
 				v8::Local<v8::Value> destroy_val;
 				if (stream->Get(CONTEXT, to_string("destroy")).ToLocal(&destroy_val) && destroy_val->IsFunction()) {
@@ -271,6 +311,7 @@ static void get_archive_entry_read(const v8::FunctionCallbackInfo<v8::Value>& in
 		return;
 	}
 
+	async->started = true;
 	async->paused = false;
 	uv_ref((uv_handle_t*)&async->handle);
 	get_archive_entry_drain(async);
@@ -282,9 +323,7 @@ static void get_archive_entry_destroy(const v8::FunctionCallbackInfo<v8::Value>&
 		info.Data().As<v8::External>()->Value(v8::kExternalPointerTypeTagDefault)
 	);
 	if (async->ready && !async->closing) {
-		async->aborted = true;
-		get_archive_entry_cancel(async);
-		get_archive_entry_close_handle(async);
+		get_archive_entry_abort(async);
 	}
 
 	if (info.Length() >= 2 && info[1]->IsFunction()) {
@@ -398,12 +437,15 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 		}
 	}
 
+	async->thread_done.store(true, std::memory_order_release);
 	get_archive_entry_release(async);
 }
 
 void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 {
 	v8::HandleScope _(ISOLATE);
+
+	get_archive_entry_reap();
 
 	v8::Local<v8::Promise::Resolver> promise = v8::Promise::Resolver::New(CONTEXT).ToLocalChecked();
 	info.GetReturnValue().Set(promise->GetPromise());
@@ -422,27 +464,18 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 		return;
 	}
 
-	get_archive_entry_async* async = new get_archive_entry_async();
-	async->handle.data = async;
-	async->ref = 3;
-
+	auto async = std::make_unique<get_archive_entry_async>();
+	async->handle.data = async.get();
 	async->promise.Reset(ISOLATE, promise);
-	async->ready = false;
-	async->resolved = false;
-	async->aborted = false;
-	async->paused = false;
-	async->closing = false;
 
 	async->abst = generic_path(to_string<_char_t>(info[0].As<v8::String>()));
 	if (is_relative(async->abst) || is_traversal(async->abst) || is_invalid(async->abst)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_PATH));
-		delete async;
 		return;
 	}
 	async->path = generic_path(to_string<_char_t>(info[1].As<v8::String>()));
 	if (is_traversal(async->path) || is_invalid(async->path)) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_T_PATH));
-		delete async;
 		return;
 	}
 
@@ -450,19 +483,12 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 	async->seek = info[2].As<v8::BigInt>()->Int64Value(&lossless);
 	if (!lossless || async->seek < 0) {
 		promise->Reject(CONTEXT, to_string(ERROR_INVALID_ARGUMENT));
-		delete async;
 		return;
 	}
 
 	v8::Local<v8::Function> readable = archive_entry_readable.Get(ISOLATE);
 
-	// () => {}
-	v8::Local<v8::Function> noop = v8::Function::New(
-		CONTEXT,
-		[](const v8::FunctionCallbackInfo<v8::Value>&) {}
-	).ToLocalChecked();
-
-	v8::Local<v8::External> data = v8::External::New(ISOLATE, async, v8::kExternalPointerTypeTagDefault);
+	v8::Local<v8::External> data = v8::External::New(ISOLATE, async.get(), v8::kExternalPointerTypeTagDefault);
 	v8::Local<v8::Function> read_cb = v8::Function::New(CONTEXT, get_archive_entry_read, data).ToLocalChecked();
 	v8::Local<v8::Function> destroy_cb = v8::Function::New(CONTEXT, get_archive_entry_destroy, data).ToLocalChecked();
 
@@ -478,21 +504,13 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 		v8::Local<v8::Value> argv[1] = {options};
 		v8::Local<v8::Value> push_val;
-		v8::Local<v8::Value> pause_val;
-		v8::Local<v8::Value> on_val;
-		v8::Local<v8::Value> on_argv[2] = {to_string("error"), noop};
 
 		bool ok = readable->NewInstance(CONTEXT, 1, argv).ToLocal(&reader)
-			&& reader->Get(CONTEXT, to_string("push")).ToLocal(&push_val) && push_val->IsFunction()
-			&& reader->Get(CONTEXT, to_string("pause")).ToLocal(&pause_val) && pause_val->IsFunction()
-			&& !pause_val.As<v8::Function>()->Call(CONTEXT, reader, 0, nullptr).IsEmpty()
-			&& reader->Get(CONTEXT, to_string("on")).ToLocal(&on_val) && on_val->IsFunction()
-			&& !on_val.As<v8::Function>()->Call(CONTEXT, reader, 2, on_argv).IsEmpty();
+			&& reader->Get(CONTEXT, to_string("push")).ToLocal(&push_val) && push_val->IsFunction();
 
 		if (!ok) {
 			try_catch.Reset();
 			promise->Reject(CONTEXT, to_string(ERROR_FAILED));
-			delete async;
 			return;
 		}
 
@@ -502,20 +520,24 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 	async->reader.Reset(ISOLATE, reader);
 	async->push.Reset(ISOLATE, push);
 
-	async->queued_bytes = 0;
-	async->size = -1;
-	async->done = false;
-	async->error = false;
-	async->cancelled = false;
-
 	if (uv_async_init(uv_default_loop(), &async->handle, get_archive_entry_callback) != 0) {
 		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
-		delete async;
 		return;
 	}
-	async->ready = true;
-	archive_entry_set.insert(async);
-	std::thread(get_archive_entry_thread, async).detach();
+	get_archive_entry_async* raw = async.release();
+	raw->ready = true;
+	archive_entry_set.insert(raw);
+	try {
+		archive_entry_threads.reserve(archive_entry_threads.size() + 1);
+		raw->thread = std::thread(get_archive_entry_thread, raw);
+		archive_entry_threads.push_back(raw);
+	}
+	catch (...) {
+		promise->Reject(CONTEXT, to_string(ERROR_FAILED));
+		get_archive_entry_abort(raw);
+		get_archive_entry_release(raw);
+		get_archive_entry_release(raw);
+	}
 }
 
 #endif // include guard

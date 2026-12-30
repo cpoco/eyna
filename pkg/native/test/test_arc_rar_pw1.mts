@@ -2,6 +2,8 @@
 
 import assert from "node:assert/strict"
 import path from "node:path/posix"
+import { Writable } from "node:stream"
+import { pipeline } from "node:stream/promises"
 import { describe, it } from "node:test"
 
 import * as native from "@eyna/native/lib/browser.ts"
@@ -111,6 +113,37 @@ describe("archive (rar pw1)", () => {
 			assert.equal(entry.size, ent.size)
 			await assert.rejects(
 				async () => await readStream(entry.reader),
+				(err) => err === ERROR.FAILED,
+			)
+		}
+
+		// on("error") / on("data") で購読してもエラーを捕捉できること
+		{
+			const entry = await native.getArchiveEntry(RAR, "file.txt")
+			await assert.rejects(
+				async () =>
+					await new Promise<void>((resolve, reject) => {
+						entry.reader.on("error", reject)
+						entry.reader.on("data", () => {})
+						entry.reader.on("end", resolve)
+					}),
+				(err) => err === ERROR.FAILED,
+			)
+		}
+
+		// stream.pipeline でもエラーを捕捉できること
+		{
+			const entry = await native.getArchiveEntry(RAR, "file.txt")
+			await assert.rejects(
+				async () =>
+					await pipeline(
+						entry.reader,
+						new Writable({
+							write(_chunk, _encoding, cb) {
+								cb()
+							},
+						}),
+					),
 				(err) => err === ERROR.FAILED,
 			)
 		}
