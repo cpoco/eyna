@@ -39,7 +39,7 @@ struct get_archive_entry_async
 
 static std::set<get_archive_entry_async*> archive_entry_set;
 static std::vector<get_archive_entry_async*> archive_entry_threads;
-static v8::Global<v8::Function> archive_entry_readable;
+static v8::Global<v8::Function> archive_entry_readable; // typeof stream.Readable
 
 static void get_archive_entry_release(get_archive_entry_async* async)
 {
@@ -109,6 +109,7 @@ void get_archive_entry_init(v8::Local<v8::Value> module)
 	v8::Local<v8::Value> stream_mod;
 	v8::Local<v8::Value> mod_name[1] = {to_string("node:stream")};
 
+	// const stream_mod = module.require("node:stream")
 	if (module->IsObject()) {
 		v8::Local<v8::Object> mod_obj = module.As<v8::Object>();
 		v8::Local<v8::Value> req_val;
@@ -117,6 +118,7 @@ void get_archive_entry_init(v8::Local<v8::Value> module)
 		}
 	}
 
+	// const stream_mod = process.getBuiltinModule("node:stream")
 	if (stream_mod.IsEmpty() || !stream_mod->IsObject()) {
 		try_catch.Reset();
 		v8::Local<v8::Value> proc_val;
@@ -129,6 +131,7 @@ void get_archive_entry_init(v8::Local<v8::Value> module)
 		}
 	}
 
+	// archive_entry_readable = stream_mod.Readable
 	if (!stream_mod.IsEmpty() && stream_mod->IsObject()) {
 		v8::Local<v8::Value> readable_val;
 		if (stream_mod.As<v8::Object>()->Get(CONTEXT, to_string("Readable")).ToLocal(&readable_val) && readable_val->IsFunction()) {
@@ -190,6 +193,7 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 		if (0 <= size) {
 			async->resolved = true;
 
+			// resolve({ size, reader })
 			v8::Local<v8::Object> obj = v8::Object::New(ISOLATE);
 			obj->Set(CONTEXT, to_string(V("size")), v8::BigInt::New(ISOLATE, size));
 			obj->Set(CONTEXT, to_string(V("reader")), stream);
@@ -197,6 +201,7 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 			async->promise.Get(ISOLATE)->Resolve(CONTEXT, obj);
 		}
 		else if (done) {
+			// reject("failed")
 			async->promise.Get(ISOLATE)->Reject(CONTEXT, to_string(ERROR_FAILED));
 			get_archive_entry_close_handle(async);
 			return;
@@ -219,6 +224,7 @@ static void get_archive_entry_drain(get_archive_entry_async* async)
 			async->cv.notify_one();
 		}
 
+		// const chunk = Buffer.from(block)
 		v8::Local<v8::Object> chunk;
 		if (!node::Buffer::Copy(
 			ISOLATE,
@@ -302,6 +308,7 @@ void get_archive_entry_callback(uv_async_t* handle)
 	}
 }
 
+// options.read(size)
 static void get_archive_entry_read(const v8::FunctionCallbackInfo<v8::Value>& info)
 {
 	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(
@@ -317,6 +324,7 @@ static void get_archive_entry_read(const v8::FunctionCallbackInfo<v8::Value>& in
 	get_archive_entry_drain(async);
 }
 
+// options.destroy(error, callback)
 static void get_archive_entry_destroy(const v8::FunctionCallbackInfo<v8::Value>& info)
 {
 	get_archive_entry_async* async = static_cast<get_archive_entry_async*>(
@@ -326,6 +334,7 @@ static void get_archive_entry_destroy(const v8::FunctionCallbackInfo<v8::Value>&
 		get_archive_entry_abort(async);
 	}
 
+	// callback(error)
 	if (info.Length() >= 2 && info[1]->IsFunction()) {
 		v8::Local<v8::Value> argv[1] = {info[0]};
 		(void)info[1].As<v8::Function>()->Call(CONTEXT, v8::Undefined(ISOLATE), 1, argv);
@@ -512,6 +521,7 @@ void get_archive_entry(const v8::FunctionCallbackInfo<v8::Value>& info)
 		v8::Local<v8::Value> argv[1] = {options};
 		v8::Local<v8::Value> push_val;
 
+		// const reader = new stream.Readable(options); const push = reader.push
 		bool ok = readable->NewInstance(CONTEXT, 1, argv).ToLocal(&reader)
 			&& reader->Get(CONTEXT, to_string("push")).ToLocal(&push_val) && push_val->IsFunction();
 
