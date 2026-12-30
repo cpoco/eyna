@@ -319,11 +319,34 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 				}
 			}
 
-			size_t seek = static_cast<size_t>(async->seek);
+			if (0 < async->seek) {
+				int64_t seek = async->seek;
+				std::vector<uint8_t> skip(static_cast<size_t>(std::min<int64_t>(seek, static_cast<int64_t>(BLOCK_SIZE))));
 
-			const void* buff = nullptr;
-			size_t size = 0;
-			la_int64_t offset = 0;
+				while (0 < seek) {
+					{
+						std::lock_guard<std::mutex> lock(async->mtx);
+						if (async->cancelled) {
+							return IT_CB_STOP;
+						}
+					}
+
+					const size_t want = static_cast<size_t>(std::min<int64_t>(seek, static_cast<int64_t>(skip.size())));
+					la_ssize_t r = archive_read_data(a, skip.data(), want);
+					if (r == 0) {
+						return IT_CB_STOP;
+					}
+					else if (r == ARCHIVE_RETRY) {
+						continue;
+					}
+					else if (r < 0) {
+						error = true;
+						return IT_CB_STOP;
+					}
+
+					seek -= r;
+				}
+			}
 
 			while (true) {
 				{
@@ -336,26 +359,20 @@ static void get_archive_entry_thread(get_archive_entry_async* async)
 					}
 				}
 
-				int r = archive_read_data_block(a, &buff, &size, &offset);
-
-				if (r == ARCHIVE_EOF) {
+				std::vector<uint8_t> block(BLOCK_SIZE);
+				la_ssize_t r = archive_read_data(a, block.data(), block.size());
+				if (r == 0) {
 					break;
 				}
 				else if (r == ARCHIVE_RETRY) {
 					continue;
 				}
-				else if (r != ARCHIVE_OK && r != ARCHIVE_WARN) {
+				else if (r < 0) {
 					error = true;
 					break;
 				}
 
-				if (size <= seek) {
-					seek -= size;
-					continue;
-				}
-
-				std::vector<uint8_t> block((uint8_t*)buff + seek, (uint8_t*)buff + size);
-				seek = 0;
+				block.resize(static_cast<size_t>(r));
 
 				{
 					std::lock_guard<std::mutex> lock(async->mtx);

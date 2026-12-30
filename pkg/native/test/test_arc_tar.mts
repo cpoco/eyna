@@ -183,6 +183,30 @@ describe("archive (tar)", () => {
 		assert.equal((await readStream(empty.reader)).length, 0)
 	})
 
+	it("スパースファイルの全量読み込みと seek 読み込みができる", async () => {
+		const SPARSE = path.join(import.meta.dirname ?? __dirname, "fixtures", "test_sparse.tar")
+		const expected = Buffer.alloc(10000)
+		expected.write("ABCD", 4096)
+		expected.write("EFGH", 8192)
+
+		const arc = await native.getArchive(SPARSE, "", 10)
+		assert.equal(arc.e, 0)
+		assert.equal(arc.f, 1)
+		assert.equal(arc.s, 10000n)
+		assert.equal(arc.list[0].full, "sparse.bin")
+		assert.equal(arc.list[0].size, 10000n)
+
+		const full = await native.getArchiveEntry(SPARSE, "sparse.bin")
+		assert.equal(full.size, 10000n)
+		assert.deepEqual(await readStream(full.reader), expected)
+
+		for (const seek of [100n, 4096n, 4098n, 6000n, 8192n, 9000n, 10000n]) {
+			const entry = await native.getArchiveEntry(SPARSE, "sparse.bin", seek)
+			assert.equal(entry.size, 10000n)
+			assert.deepEqual(await readStream(entry.reader), expected.subarray(Number(seek)))
+		}
+	})
+
 	it("開けない・途中で読めないアーカイブの getArchive は e=1 になる", async () => {
 		const DIR = path.join(TEST, "archive-broken")
 		const GARBAGE = path.join(DIR, "garbage.tar")

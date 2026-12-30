@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"os"
 	"time"
@@ -115,6 +116,16 @@ func main() {
 		tarWrite(w, "./dir/file.txt", []byte("dir/file.txt"))
 
 		tarWrite(w, "./dir/dir/dir/dir/dir/", nil)
+	}
+
+	{
+		f, _ := os.Create("test_sparse.tar")
+		defer f.Close()
+
+		tarWriteSparse(f, "sparse.bin", 10000, []sparseChunk{
+			{offset: 4096, data: []byte("ABCD")},
+			{offset: 8192, data: []byte("EFGH")},
+		})
 	}
 
 	{
@@ -264,4 +275,54 @@ func tarWrite(w *tar.Writer, path string, data []byte) {
 	if data != nil && !isDir {
 		w.Write(data)
 	}
+}
+
+type sparseChunk struct {
+	offset int64
+	data   []byte
+}
+
+func tarWriteSparse(w io.Writer, name string, realSize int64, chunks []sparseChunk) {
+	var dataSize int64
+	for _, c := range chunks {
+		dataSize += int64(len(c.data))
+	}
+
+	var hdr [512]byte
+	copy(hdr[0:100], name)
+	copy(hdr[100:108], "0000644\x00")
+	copy(hdr[108:116], "0000000\x00")
+	copy(hdr[116:124], "0000000\x00")
+	copy(hdr[124:136], fmt.Sprintf("%011o\x00", dataSize))
+	copy(hdr[136:148], fmt.Sprintf("%011o\x00", timestamp.Unix()))
+	copy(hdr[148:156], "        ")
+	hdr[156] = 'S'
+	copy(hdr[257:265], "ustar  \x00")
+
+	for i, c := range chunks {
+		if i >= 4 {
+			break
+		}
+		base := 386 + i*24
+		copy(hdr[base:base+12], fmt.Sprintf("%011o\x00", c.offset))
+		copy(hdr[base+12:base+24], fmt.Sprintf("%011o\x00", len(c.data)))
+	}
+	copy(hdr[483:495], fmt.Sprintf("%011o\x00", realSize))
+
+	var sum int
+	for _, b := range hdr {
+		sum += int(b)
+	}
+	copy(hdr[148:156], fmt.Sprintf("%06o\x00 ", sum))
+
+	w.Write(hdr[:])
+
+	for _, c := range chunks {
+		w.Write(c.data)
+	}
+	if rem := dataSize % 512; rem != 0 {
+		w.Write(make([]byte, 512-rem))
+	}
+
+	w.Write(make([]byte, 1024))
 }
