@@ -52,12 +52,13 @@ static void get_archive_async(uv_work_t* req)
 					}
 					else {
 						// not found directory
-						work->m.try_emplace(std::move(p), _entry{
+						_entry dir{
 							.file_type = FILE_TYPE::FILE_TYPE_DIRECTORY,
 							.full      = p,
 							.opt       = OPT_READONLY | OPT_ENTRY | OPT_IMPLICIT,
 							.depth     = i,
-						});
+						};
+						work->m.try_emplace(std::move(p), std::move(dir));
 					}
 				}
 			}
